@@ -1,0 +1,301 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		770E3C21BD5AAF13C2D2A3D1 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Pendulum.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		BFFA5B6A06A08A8489C03DB8 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PendulumApp.swift;
+			sourceTree = "<group>";
+		};
+		90DC82425FF4C198B3A0896A = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ArenaScene.swift;
+			sourceTree = "<group>";
+		};
+		253B1F57EC637F8FAA56F9F7 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = GameConfiguration.swift;
+			sourceTree = "<group>";
+		};
+		2ECFD8C21CA374132376429C = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = GameModel.swift;
+			sourceTree = "<group>";
+		};
+		42C6D7D53F82C2B5495B84AB = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder.assetcatalog;
+			path = Assets.xcassets;
+			sourceTree = "<group>";
+		};
+		3EE762D60DECEA76B009B8A0 = {
+			isa = PBXFileReference;
+			lastKnownFileType = audio.wav;
+			path = pop.wav;
+			sourceTree = "<group>";
+		};
+		EFD13041D1FACB32C3ED9D28 = {
+			isa = PBXFileReference;
+			lastKnownFileType = audio.wav;
+			path = "hammer-thud.wav";
+			sourceTree = "<group>";
+		};
+		779931E14D588782C85EEFA5 = {
+			isa = PBXFileReference;
+			lastKnownFileType = audio.wav;
+			path = "soft-hammer-thud.wav";
+			sourceTree = "<group>";
+		};
+		87806E6F0F38189F5A054862 = {
+			isa = PBXFileReference;
+			lastKnownFileType = audio.wav;
+			path = whoosh.wav;
+			sourceTree = "<group>";
+		};
+		AE39CD050D167D5B55164084 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = AudioSessionManager.swift;
+			sourceTree = "<group>";
+		};
+		D0DAAC86801B7B3D8F220757 = {
+			isa = PBXGroup;
+			children = (
+				BFFA5B6A06A08A8489C03DB8,
+				90DC82425FF4C198B3A0896A,
+				253B1F57EC637F8FAA56F9F7,
+				2ECFD8C21CA374132376429C,
+				42C6D7D53F82C2B5495B84AB,
+				3EE762D60DECEA76B009B8A0,
+				EFD13041D1FACB32C3ED9D28,
+				779931E14D588782C85EEFA5,
+				87806E6F0F38189F5A054862,
+				AE39CD050D167D5B55164084,
+			);
+			sourceTree = "<group>";
+			path = Pendulum;
+		};
+		AA5FCB5FA30C8485A83DFB14 = {
+			isa = PBXGroup;
+			children = (
+				770E3C21BD5AAF13C2D2A3D1,
+			);
+			sourceTree = "<group>";
+			name = Products;
+		};
+		BFBF7E02C5A18A4B027627C9 = {
+			isa = PBXGroup;
+			children = (
+				D0DAAC86801B7B3D8F220757,
+				AA5FCB5FA30C8485A83DFB14,
+			);
+			sourceTree = "<group>";
+			name = Pendulum;
+		};
+		2875CDE2830CAFB86E7AFD4E = {
+			isa = PBXBuildFile;
+			fileRef = 2ECFD8C21CA374132376429C;
+		};
+		A935BB691B6A810037D9BFD1 = {
+			isa = PBXBuildFile;
+			fileRef = BFFA5B6A06A08A8489C03DB8;
+		};
+		6BFC58083A9258F63B2353C3 = {
+			isa = PBXBuildFile;
+			fileRef = 90DC82425FF4C198B3A0896A;
+		};
+		795624C4895C59FEC099D359 = {
+			isa = PBXBuildFile;
+			fileRef = 253B1F57EC637F8FAA56F9F7;
+		};
+		2F3B3E170C2BE6AC5105D182 = {
+			isa = PBXBuildFile;
+			fileRef = AE39CD050D167D5B55164084;
+		};
+		0C84696BEA4D8FD077BABB15 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2875CDE2830CAFB86E7AFD4E,
+				A935BB691B6A810037D9BFD1,
+				6BFC58083A9258F63B2353C3,
+				795624C4895C59FEC099D359,
+				2F3B3E170C2BE6AC5105D182,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FF0C63A17D16B5D764278BE8 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		38428867DD077AA9011BD388 = {
+			isa = PBXBuildFile;
+			fileRef = EFD13041D1FACB32C3ED9D28;
+		};
+		AF6289402B89064E26F76131 = {
+			isa = PBXBuildFile;
+			fileRef = 779931E14D588782C85EEFA5;
+		};
+		20146F51CA92D3D5E2053A43 = {
+			isa = PBXBuildFile;
+			fileRef = 3EE762D60DECEA76B009B8A0;
+		};
+		518B502B29A71A042F207B2D = {
+			isa = PBXBuildFile;
+			fileRef = 42C6D7D53F82C2B5495B84AB;
+		};
+		4C905D97F0A66C87260219BC = {
+			isa = PBXBuildFile;
+			fileRef = 87806E6F0F38189F5A054862;
+		};
+		02D010BBEE3ADDF2A8E8F712 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				38428867DD077AA9011BD388,
+				AF6289402B89064E26F76131,
+				20146F51CA92D3D5E2053A43,
+				518B502B29A71A042F207B2D,
+				4C905D97F0A66C87260219BC,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		42CFFA253AEB2A72CAD73E4F = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = NVQX7ZW685;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.pendulum;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+		};
+		323951AB519FE8766B3ED0B9 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = NVQX7ZW685;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.pendulum;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+		};
+		ABCD0000000000000000001D = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				42CFFA253AEB2A72CAD73E4F,
+				323951AB519FE8766B3ED0B9,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		2B0E32FBB74C889AA5E1AE09 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = ABCD0000000000000000001D;
+			buildPhases = (
+				0C84696BEA4D8FD077BABB15,
+				FF0C63A17D16B5D764278BE8,
+				02D010BBEE3ADDF2A8E8F712,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = Pendulum;
+			productName = Pendulum;
+			productReference = 770E3C21BD5AAF13C2D2A3D1;
+			productType = "com.apple.product-type.application";
+		};
+		E4AD3A5857696D9F72AD9EA1 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SURVIVAL_PLAYTEST";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+		};
+		3F8560FE7087C3CEFC1039EB = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+		};
+		ABCD00000000000000000021 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E4AD3A5857696D9F72AD9EA1,
+				3F8560FE7087C3CEFC1039EB,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		64D5940BE6E70866FF239B96 = {
+			isa = PBXProject;
+			buildConfigurationList = ABCD00000000000000000021;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = BFBF7E02C5A18A4B027627C9;
+			productRefGroup = AA5FCB5FA30C8485A83DFB14;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				2B0E32FBB74C889AA5E1AE09,
+			);
+		};
+	};
+	rootObject = 64D5940BE6E70866FF239B96;
+}
