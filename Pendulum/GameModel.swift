@@ -30,6 +30,7 @@ final class GameModel: ObservableObject {
     enum Phase { case ready, running, paused, finished }
     var hasRunInProgress: Bool { phase == .running || phase == .paused }
     @Published private(set) var configuration: GameConfiguration
+    @Published var showPlacementHint: Bool
     @Published var resourcesReady = false
     @Published var audioPreparationFailed = false
     @Published var phase: Phase = .ready
@@ -66,6 +67,12 @@ final class GameModel: ObservableObject {
         let d = UserDefaults.standard
         let selectedArena = Arena(rawValue: d.string(forKey: "arenaType") ?? "") ?? .round
         let pistonKey = Self.configurationKey(for: .piston)
+        // Existing installations already saved an arena configuration before onboarding was added.
+        if d.object(forKey: "hasSeenPlacementHint") == nil {
+            let existingInstall = d.data(forKey: pistonKey) != nil || d.data(forKey: Self.configurationKey(for: .round)) != nil
+            d.set(existingInstall, forKey: "hasSeenPlacementHint")
+        }
+        showPlacementHint = !d.bool(forKey: "hasSeenPlacementHint")
         if d.data(forKey: pistonKey) == nil {
             // Snapshot the formerly shared settings before either arena can change.
             let shared = Self.savedConfiguration(for: .round)

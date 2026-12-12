@@ -354,6 +354,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard canPlaceBall, launchTouch == nil, let touch = touches.first else { return }
+        if model?.showPlacementHint == true { model?.showPlacementHint = false }
         launchTouch = touch
         launchGuide.position = touch.location(in: self)
         updateLaunchGuide(for: touch)

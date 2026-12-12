@@ -108,6 +108,8 @@ struct ContentView: View {
                     .tint(model.mode == .lastBallStanding ? model.survivorPick?.tint ?? .pink : .pink)
                     .frame(maxWidth: 200)
                 Text(gameHint).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .opacity(showingPlacementHint ? 0 : 1)
+                    .accessibilityHidden(showingPlacementHint)
                 Spacer(minLength:12)
             }.frame(maxWidth:.infinity,maxHeight:.infinity).foregroundStyle(.white)
         }
@@ -178,7 +180,19 @@ struct ContentView: View {
                 .accessibilityLabel(model.arenaType == .round ? "Circular physics arena" : "Square piston arena")
                 .frame(width: C.sceneSize.width * scale, height: C.sceneSize.height * scale)
                 .overlay {
-                    if model.phase == .running {
+                    if showingPlacementHint {
+                        Text(placementHint)
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 14)
+                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
+                            .frame(maxWidth: 260)
+                            .offset(y: -C.sceneSize.height * scale * 0.12)
+                            .allowsHitTesting(false)
+                            .onAppear { UserDefaults.standard.set(true, forKey: "hasSeenPlacementHint") }
+                    } else if model.phase == .running {
                         let diameter = 2 * model.arenaConfiguration.arenaRadius * scale
                         let bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
                         let shape = model.arenaType == .round ? AnyShape(Circle())
@@ -197,9 +211,13 @@ struct ContentView: View {
         .frame(maxWidth: 600, maxHeight: .infinity)
         .background(Color(uiColor: C.background))
     }
+    private let placementHint = "Tap to place a ball, or drag to aim"
+    private var showingPlacementHint: Bool {
+        model.resourcesReady && model.showPlacementHint && model.phase == .ready && model.mode != .lastBallStanding
+    }
     private var gameHint: String {
         switch model.phase {
-        case .ready: return model.mode == .lastBallStanding ? "Pick the last ball standing" : "Tap to place a ball, or pull back to aim"
+        case .ready: return model.mode == .lastBallStanding ? "Pick the last ball standing" : placementHint
         case .running: return "Tap the arena to pause"
         case .paused: return "Game paused"
         case .finished: return model.mode == .arenaFill ? "Arena full" : "Round complete"
