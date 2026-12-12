@@ -361,9 +361,14 @@ struct ContentView: View {
     }
 
     private var survivalHeading: some View {
-        Text("LEVEL \(model.survivalLevel)  ·  TARGET \(GameModel.format(model.survivalTarget))")
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
+        VStack(spacing: 3) {
+            Text("Survive \(model.survivalTarget.formatted()) seconds")
+                .font(.system(.title3, design: .rounded, weight: .bold))
+                .foregroundStyle(selectionColor)
+            Text("LEVEL \(model.survivalLevel)")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+        }
     }
 
     private var setupSheet: some View {
