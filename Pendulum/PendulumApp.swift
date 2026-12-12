@@ -161,7 +161,9 @@ struct ContentView: View {
                 .overlay {
                     if model.phase == .running {
                         let diameter = 2 * model.arenaConfiguration.arenaRadius * scale
-                        let shape = model.arenaType == .round ? AnyShape(Circle()) : AnyShape(Rectangle())
+                        let bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
+                        let shape = model.arenaType == .round ? AnyShape(Circle())
+                            : AnyShape(Path(model.arenaConfiguration.corners.path(in: bounds, scale: scale)))
                         Button(action: arena.pauseRun) {
                             Color.clear
                                 .frame(width: diameter, height: diameter)
@@ -580,6 +582,17 @@ struct SettingsView: View {
                                                                 set: { draft.arenaRadius = $0 / 2 }), 340...380, step: 4, unit: "pt")
                         }
                     }
+                    if model.arenaType == .piston {
+                        Section {
+                            control("Corner angle", $draft.corners.angle, 30...65, step: 1, unit: "°")
+                                .disabled(draft.corners.reach == 0)
+                            control("Corner reach", $draft.corners.reach, 0...36, step: 1, unit: "pt")
+                        } header: {
+                            Text("Corner bumpers")
+                        } footer: {
+                            Text("All four corners share the same angle and reach. Reach is measured along the top and bottom walls. Set it to zero for square corners.")
+                        }
+                    }
                     if model.mode == .arenaFill {
                         Section("Capacity") {
                             Stepper("Maximum balls: \(draft.maximumBalls)", value: $draft.maximumBalls, in: minimumCapacity...650, step: 25)
@@ -587,13 +600,6 @@ struct SettingsView: View {
                     }
                     Section {
                         Button("Restore default physics", role: .destructive) { draft = .defaults }
-                    } footer: {
-                        Text("Tap Done to apply physics changes. Active rounds continue with the new settings. Arena Fill records use the settings at the end of the round. Sound and haptics save immediately.")
-                    }
-                    Section("How to play") {
-                        Text(model.mode == .arenaFill
-                             ? "Place one ball. Each crushed ball creates two new balls. Keep the round going before the arena reaches capacity."
-                             : "Choose a color and see if it’s the last ball standing.")
                     }
                 }
             }

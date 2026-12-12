@@ -14,17 +14,38 @@ struct GameConfiguration: Codable, Equatable {
             returnTime = 1.2 * swingDuration
         }
     }
+    struct Corners: Codable, Equatable {
+        var angle: CGFloat = 45
+        var reach: CGFloat = 28
+        var radians: CGFloat { angle * .pi / 180 }
+        var height: CGFloat { reach * tan(radians) }
+
+        func path(in rect: CGRect, scale: CGFloat = 1) -> CGPath {
+            guard reach > 0 else { return CGPath(rect: rect, transform: nil) }
+            let x = reach * scale, y = height * scale
+            let path = CGMutablePath()
+            path.addLines(between: [
+                CGPoint(x: rect.minX + x, y: rect.minY), CGPoint(x: rect.maxX - x, y: rect.minY),
+                CGPoint(x: rect.maxX, y: rect.minY + y), CGPoint(x: rect.maxX, y: rect.maxY - y),
+                CGPoint(x: rect.maxX - x, y: rect.maxY), CGPoint(x: rect.minX + x, y: rect.maxY),
+                CGPoint(x: rect.minX, y: rect.maxY - y), CGPoint(x: rect.minX, y: rect.minY + y)
+            ])
+            path.closeSubpath()
+            return path
+        }
+    }
+    var corners = Corners()
     var piston = Piston(swingDuration: 1.5)
     var arenaRadius: CGFloat = 184
-    var ballRadius: CGFloat = 4.5
+    var ballRadius: CGFloat = 7
     var hubRadius: CGFloat = 25
     var swingDuration: Double = 1.5
     var swingAngle: CGFloat = 0.72
     var bladeLength: CGFloat = 150
     var bladeHalfAngle: CGFloat = 0.19
     var gravity: CGFloat = -9.8
-    var gravityEnabled = true
-    var zeroGravityLaunchSpeed: CGFloat = 120
+    var gravityEnabled = false
+    var zeroGravityLaunchSpeed: CGFloat = 150
     var effectiveGravity: CGFloat { gravityEnabled ? gravity : 0 }
     var initialVelocity: CGVector {
         guard !gravityEnabled else { return .zero }
@@ -36,6 +57,14 @@ struct GameConfiguration: Codable, Equatable {
     var maximumBalls: Int = 650
     var pivot: CGPoint { CGPoint(x: 200, y: 220 - arenaRadius + 22) }
     static let defaults = GameConfiguration()
+
+    // Records for the original physics were stored without a configuration suffix.
+    static let originalRecordKey: String = {
+        var original = GameConfiguration()
+        original.ballRadius = 4.5
+        original.gravityEnabled = true
+        return original.recordKey
+    }()
     init() {}
 
     // Older configurations used the pendulum timing for both arenas.
@@ -45,6 +74,7 @@ struct GameConfiguration: Codable, Equatable {
         ballRadius = try c.decode(CGFloat.self, forKey: .ballRadius)
         hubRadius = try c.decode(CGFloat.self, forKey: .hubRadius)
         swingDuration = try c.decode(Double.self, forKey: .swingDuration)
+        corners = try c.decodeIfPresent(Corners.self, forKey: .corners) ?? Corners()
         piston = try c.decodeIfPresent(Piston.self, forKey: .piston) ?? Piston(swingDuration: swingDuration)
         swingAngle = try c.decode(CGFloat.self, forKey: .swingAngle)
         bladeLength = try c.decode(CGFloat.self, forKey: .bladeLength)
@@ -60,6 +90,9 @@ struct GameConfiguration: Codable, Equatable {
         var base = values.map { String($0) }.joined(separator: "|")
         if piston != Piston(swingDuration: swingDuration) {
             base += "|piston|\(piston.descent)|\(piston.returnTime)|\(piston.widthPercent)|\(piston.thickness)"
+        }
+        if corners != Corners() {
+            base += "|corners|\(corners.reach)|\(corners.reach == 0 ? 0 : corners.angle)"
         }
         return gravityEnabled ? base : base + "|zeroGravity|" + String(Double(zeroGravityLaunchSpeed))
     }

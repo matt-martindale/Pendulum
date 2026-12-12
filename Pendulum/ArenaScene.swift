@@ -152,13 +152,14 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
     private func setupPistonArena() {
         let bounds = square
-        let frame = SKShapeNode(rect: bounds)
+        let outline = config.corners.path(in: bounds)
+        let frame = SKShapeNode(path: outline)
         frame.fillColor = UIColor(red: 0.12, green: 0.14, blue: 0.20, alpha: 1)
         frame.strokeColor = C.outline
         frame.lineWidth = 2
         frame.glowWidth = 2
         frame.zPosition = -3
-        let wall = SKPhysicsBody(edgeLoopFrom: bounds)
+        let wall = SKPhysicsBody(edgeLoopFrom: outline)
         wall.categoryBitMask = PhysicsCategory.wall
         wall.restitution = 1
         wall.friction = 0
@@ -300,7 +301,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             CGVector(dx: 1, dy: -1),
             CGVector(dx: -1, dy: -1)
         ]
-        let cornerOffset = config.arenaRadius - config.ballRadius - 5
+        // Intersect the diagonal spawn line with the bumper, allowing room for the ball.
+        let normal = cornerNormal
+        let inset = config.ballRadius + 5
+        let distance = (config.corners.reach * normal.dx + inset) / (normal.dx + normal.dy)
+        let cornerOffset = config.arenaRadius - max(inset, distance)
         for direction in inwardDirections.shuffled().prefix(2) {
             let point = CGPoint(x: C.center.x - direction.dx * cornerOffset,
                                 y: C.center.y - direction.dy * cornerOffset)
@@ -331,10 +336,25 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         return CGVector(dx: cos(clock) * config.zeroGravityLaunchSpeed,
                         dy: sin(clock) * config.zeroGravityLaunchSpeed)
     }
+    private var cornerNormal: CGVector {
+        CGVector(dx: sin(config.corners.radians), dy: cos(config.corners.radians))
+    }
+    // Fold all four corners into the same quadrant for signed distance to the slope.
+    private func cornerDistance(_ p: CGPoint) -> CGFloat {
+        let x = config.arenaRadius - abs(p.x - C.center.x)
+        let y = config.arenaRadius - abs(p.y - C.center.y)
+        let normal = cornerNormal
+        return (x - config.corners.reach) * normal.dx + y * normal.dy
+    }
+    private func inwardNormal(at p: CGPoint) -> CGVector {
+        let normal = cornerNormal
+        return CGVector(dx: p.x < C.center.x ? normal.dx : -normal.dx,
+                        dy: p.y < C.center.y ? normal.dy : -normal.dy)
+    }
     private func valid(_ p: CGPoint) -> Bool {
         if arenaType == .piston {
             let radius = config.ballRadius
-            guard square.insetBy(dx: radius, dy: radius).contains(p) else { return false }
+            guard square.insetBy(dx: radius, dy: radius).contains(p), cornerDistance(p) >= radius else { return false }
             let head = CGRect(x: C.center.x - pistonHalfWidth, y: pistonHead.position.y,
                               width: pistonHalfWidth * 2, height: pistonThickness)
             return !head.insetBy(dx: -radius, dy: -radius).contains(p)
@@ -436,7 +456,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     func updatePhysics(_ next: GameConfiguration) {
         let old = config
         let resize = old.ballRadius != next.ballRadius
-        let pistonResized = old.piston.widthPercent != next.piston.widthPercent || old.piston.thickness != next.piston.thickness
+        let pistonResized = old.corners != next.corners || old.piston.widthPercent != next.piston.widthPercent || old.piston.thickness != next.piston.thickness
         let reshape = old.arenaRadius != next.arenaRadius || (arenaType == .piston ? pistonResized : (
             old.swingAngle != next.swingAngle || old.bladeHalfAngle != next.bladeHalfAngle ||
             old.bladeLength != next.bladeLength || old.hubRadius != next.hubRadius))
@@ -506,6 +526,12 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             let bounds = square.insetBy(dx: inset, dy: inset)
             var p = CGPoint(x: min(bounds.maxX, max(bounds.minX, point.x)),
                             y: min(bounds.maxY, max(bounds.minY, point.y)))
+            let penetration = inset - cornerDistance(p)
+            if penetration > 0 {
+                let normal = inwardNormal(at: p)
+                p.x += penetration * normal.dx
+                p.y += penetration * normal.dy
+            }
             if !valid(p) {
                 let below = pistonHead.position.y - inset
                 let above = pistonHead.position.y + pistonThickness + inset
@@ -814,6 +840,19 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         if arenaType == .piston {
             let bounds = square
             let point = ball.position
+            // SpriteKit handles ordinary bounces. Recover balls forced through a slope by crowding.
+            if config.corners.reach > 0, cornerDistance(point) < 0 {
+                let normal = inwardNormal(at: point)
+                ball.position = adjustedPosition(point)
+                var velocity = body.velocity
+                let speed = velocity.dx * normal.dx + velocity.dy * normal.dy
+                if speed < 0 {
+                    velocity.dx -= 2 * speed * normal.dx
+                    velocity.dy -= 2 * speed * normal.dy
+                    body.velocity = velocity
+                }
+                return
+            }
             guard !bounds.contains(point) else { return }
             let interior = bounds.insetBy(dx: config.ballRadius, dy: config.ballRadius)
             ball.position = CGPoint(x: min(interior.maxX, max(interior.minX, point.x)),

@@ -92,7 +92,7 @@ final class GameModel: ObservableObject {
     }
     #endif
     private var recordSuffix: String {
-        let configurationSuffix = configuration.recordKey == GameConfiguration.defaults.recordKey ? "" : "." + configuration.recordKey
+        let configurationSuffix = configuration.recordKey == GameConfiguration.originalRecordKey ? "" : "." + configuration.recordKey
         return arenaType == .piston ? ".squarePiston" + configurationSuffix : configurationSuffix
     }
     func selectArena(_ arena: Arena) {
