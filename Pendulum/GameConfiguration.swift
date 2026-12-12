@@ -2,6 +2,19 @@ import SwiftUI
 import SpriteKit
 
 struct GameConfiguration: Codable, Equatable {
+    struct Piston: Codable, Equatable {
+        var descent: Double
+        var returnTime: Double
+        var widthPercent: CGFloat = 36
+        var thickness: CGFloat = 22
+
+        // Preserve the original timing for saved games and Survival levels.
+        init(swingDuration: Double) {
+            descent = 0.65 * swingDuration
+            returnTime = 1.2 * swingDuration
+        }
+    }
+    var piston = Piston(swingDuration: 1.5)
     var arenaRadius: CGFloat = 184
     var ballRadius: CGFloat = 4.5
     var hubRadius: CGFloat = 25
@@ -25,13 +38,14 @@ struct GameConfiguration: Codable, Equatable {
     static let defaults = GameConfiguration()
     init() {}
 
-    // Older saved configurations do not contain the two new properties.
+    // Older configurations used the pendulum timing for both arenas.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         arenaRadius = try c.decode(CGFloat.self, forKey: .arenaRadius)
         ballRadius = try c.decode(CGFloat.self, forKey: .ballRadius)
         hubRadius = try c.decode(CGFloat.self, forKey: .hubRadius)
         swingDuration = try c.decode(Double.self, forKey: .swingDuration)
+        piston = try c.decodeIfPresent(Piston.self, forKey: .piston) ?? Piston(swingDuration: swingDuration)
         swingAngle = try c.decode(CGFloat.self, forKey: .swingAngle)
         bladeLength = try c.decode(CGFloat.self, forKey: .bladeLength)
         bladeHalfAngle = try c.decode(CGFloat.self, forKey: .bladeHalfAngle)
@@ -43,7 +57,10 @@ struct GameConfiguration: Codable, Equatable {
     }
     var recordKey: String {
         let values: [Double] = [Double(arenaRadius), Double(ballRadius), Double(hubRadius), swingDuration, Double(swingAngle), Double(bladeLength), Double(bladeHalfAngle), Double(effectiveGravity), Double(restitution), Double(maximumBalls)]
-        let base = values.map { String($0) }.joined(separator: "|")
+        var base = values.map { String($0) }.joined(separator: "|")
+        if piston != Piston(swingDuration: swingDuration) {
+            base += "|piston|\(piston.descent)|\(piston.returnTime)|\(piston.widthPercent)|\(piston.thickness)"
+        }
         return gravityEnabled ? base : base + "|zeroGravity|" + String(Double(zeroGravityLaunchSpeed))
     }
 
@@ -114,6 +131,7 @@ struct SurvivalLevel {
         arena.arenaRadius = arenaRadius
         arena.hubRadius = hubRadius
         arena.swingDuration = swingDuration
+        arena.piston = .init(swingDuration: swingDuration)
         arena.swingAngle = swingAngleDegrees * .pi / 180
         arena.bladeHalfAngle = bladeHalfAngleDegrees * .pi / 180
         arena.bladeLength = bladeLength

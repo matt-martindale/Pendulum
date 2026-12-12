@@ -8,21 +8,22 @@ typealias C = GameConfiguration
 
 final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private weak var model: GameModel?
-    private let config: GameConfiguration
+    private var config: GameConfiguration
+    private let arenaLayer = SKNode()
     private let arenaType: GameModel.Arena
     private let obstacles: [ArenaObstacle]
     private var obstaclePlacementMasks: [CGPath] = []
     private let blade = SKShapeNode()
     private let pistonHead = SKShapeNode()
     private let pistonRod = SKSpriteNode(color: C.outline, size: .zero)
-    private let pistonThickness: CGFloat = 22
+    private var pistonThickness: CGFloat { config.piston.thickness }
     private let pistonTopHold: TimeInterval = 0.35
     private var pistonCanCrush = false
     private var square: CGRect {
         let radius = config.arenaRadius
         return CGRect(x: C.center.x - radius, y: C.center.y - radius, width: 2 * radius, height: 2 * radius)
     }
-    private var pistonHalfWidth: CGFloat { config.arenaRadius * 0.36 }
+    private var pistonHalfWidth: CGFloat { config.arenaRadius * config.piston.widthPercent / 100 }
     private let particleLayer = SKNode()
     private let launchGuide = SKShapeNode()
     private var launchTouch: UITouch?
@@ -84,6 +85,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         view.preferredFramesPerSecond = 60
         physicsWorld.gravity = CGVector(dx: 0, dy: config.effectiveGravity)
         physicsWorld.contactDelegate = self
+        addChild(arenaLayer)
         if arenaType == .piston { setupPistonArena() } else { setupArena() }
         setupObstacles()
         particleLayer.zPosition = 5
@@ -161,7 +163,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         wall.restitution = 1
         wall.friction = 0
         frame.physicsBody = wall
-        addChild(frame)
+        arenaLayer.addChild(frame)
 
         let headSize = CGSize(width: pistonHalfWidth * 2, height: pistonThickness)
         let headBounds = CGRect(x: -pistonHalfWidth, y: 0, width: headSize.width, height: headSize.height)
@@ -179,8 +181,8 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         pistonRod.anchorPoint = CGPoint(x: 0.5, y: 0)
         pistonRod.zPosition = 0
         pistonRod.alpha = 0.55
-        addChild(pistonRod)
-        addChild(pistonHead)
+        arenaLayer.addChild(pistonRod)
+        arenaLayer.addChild(pistonHead)
         positionPiston(face: bounds.maxY - pistonThickness)
     }
     private func positionPiston(face: CGFloat) {
@@ -196,7 +198,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         ring.zPosition = -3
         ring.physicsBody = SKPhysicsBody(edgeLoopFrom: CGPath(ellipseIn: CGRect(x: -config.arenaRadius,y: -config.arenaRadius,width: config.arenaRadius*2,height: config.arenaRadius*2), transform: nil))
         ring.physicsBody?.categoryBitMask = PhysicsCategory.wall; ring.physicsBody?.restitution = 1; ring.physicsBody?.friction = 0
-        addChild(ring)
+        arenaLayer.addChild(ring)
         // The inner face of each stationary paddle lies on the ray that the blade edge reaches at its endpoint.
         for side: CGFloat in [-1, 1] {
             let a = side * (config.swingAngle + config.bladeHalfAngle)
@@ -217,15 +219,15 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             // Edge bodies avoid convex-polygon limitations of the curved decorative region.
             let edge = CGMutablePath(); edge.move(to: config.pivot); edge.addLine(to: end)
             paddle.physicsBody = SKPhysicsBody(edgeChainFrom: edge); paddle.physicsBody?.categoryBitMask = PhysicsCategory.paddle; paddle.physicsBody?.restitution = 1; paddle.physicsBody?.friction = 0
-            addChild(paddle)
+            arenaLayer.addChild(paddle)
         }
         let local = [CGPoint.zero, CGPoint(x:-sin(config.bladeHalfAngle)*config.bladeLength,y:cos(config.bladeHalfAngle)*config.bladeLength), CGPoint(x:sin(config.bladeHalfAngle)*config.bladeLength,y:cos(config.bladeHalfAngle)*config.bladeLength)]
         blade.path = path(local); blade.position = config.pivot; blade.strokeColor = C.outline; blade.fillColor = C.background; blade.lineWidth = 1.5; blade.zPosition = 2
         blade.physicsBody = SKPhysicsBody(polygonFrom: path(local)); blade.physicsBody?.isDynamic = false; blade.physicsBody?.categoryBitMask = PhysicsCategory.blade; blade.physicsBody?.restitution = 1; blade.physicsBody?.friction = 0
-        addChild(blade)
+        arenaLayer.addChild(blade)
         let hub = SKShapeNode(circleOfRadius: config.hubRadius); hub.position = config.pivot; hub.fillColor = C.background; hub.strokeColor = C.outline; hub.lineWidth = 1.5; hub.zPosition = 3
         hub.physicsBody = SKPhysicsBody(circleOfRadius: config.hubRadius); hub.physicsBody?.isDynamic = false; hub.physicsBody?.categoryBitMask = PhysicsCategory.wall; hub.physicsBody?.restitution = 1
-        addChild(hub)
+        arenaLayer.addChild(hub)
         for r: CGFloat in [15, 9] { let line = SKShapeNode(circleOfRadius:r); line.strokeColor = .gray; line.lineWidth = 1.5; hub.addChild(line) }
     }
     private func setupObstacles() {
@@ -312,9 +314,12 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let size = config.ballRadius * 4
         let ball = SKSpriteNode(texture: texture, size: CGSize(width: size, height: size))
         ball.zPosition = 1
-        let b = SKPhysicsBody(circleOfRadius:config.ballRadius); b.categoryBitMask=PhysicsCategory.ball; b.collisionBitMask=PhysicsCategory.ball|PhysicsCategory.wall|PhysicsCategory.blade|PhysicsCategory.paddle; b.contactTestBitMask=PhysicsCategory.blade; b.restitution=config.restitution; b.friction=0.01; b.linearDamping=0; b.angularDamping=0; b.allowsRotation=false; b.usesPreciseCollisionDetection=true
-        ball.physicsBody = b
+        ball.physicsBody = makeBallBody()
         return ball
+    }
+    private func makeBallBody() -> SKPhysicsBody {
+        let b = SKPhysicsBody(circleOfRadius:config.ballRadius); b.categoryBitMask=PhysicsCategory.ball; b.collisionBitMask=PhysicsCategory.ball|PhysicsCategory.wall|PhysicsCategory.blade|PhysicsCategory.paddle; b.contactTestBitMask=PhysicsCategory.blade; b.restitution=config.restitution; b.friction=0.01; b.linearDamping=0; b.angularDamping=0; b.allowsRotation=false; b.usesPreciseCollisionDetection=true
+        return b
     }
     private func constantSpeedVelocity(_ velocity: CGVector) -> CGVector {
         let speed = hypot(velocity.dx, velocity.dy)
@@ -427,6 +432,104 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         model?.balls = balls.count
         model?.phase = .running
     }
+    // Settings suspends playback. Keep the scene, ball identities and run clock intact.
+    func updatePhysics(_ next: GameConfiguration) {
+        let old = config
+        let resize = old.ballRadius != next.ballRadius
+        let pistonResized = old.piston.widthPercent != next.piston.widthPercent || old.piston.thickness != next.piston.thickness
+        let reshape = old.arenaRadius != next.arenaRadius || (arenaType == .piston ? pistonResized : (
+            old.swingAngle != next.swingAngle || old.bladeHalfAngle != next.bladeHalfAngle ||
+            old.bladeLength != next.bladeLength || old.hubRadius != next.hubRadius))
+        if old.swingDuration != next.swingDuration || old.piston.descent != next.piston.descent ||
+            old.piston.returnTime != next.piston.returnTime {
+            retimeMotion(from: old, to: next)
+        }
+        let pistonProgress = (square.maxY - pistonThickness - pistonHead.position.y) / (square.height - pistonThickness)
+        config = next
+        physicsWorld.gravity = CGVector(dx: 0, dy: next.effectiveGravity)
+        if reshape {
+            arenaLayer.removeAllChildren()
+            if arenaType == .piston {
+                setupPistonArena()
+                positionPiston(face: square.maxY - pistonThickness - pistonProgress * (square.height - pistonThickness))
+            } else {
+                setupArena()
+                bladeAngle = hammerAngle(at: clock)
+                blade.zRotation = -bladeAngle
+            }
+        }
+        for ball in balls.values {
+            let velocity = ball.physicsBody?.velocity ?? .zero
+            if resize {
+                ball.size = CGSize(width: next.ballRadius * 4, height: next.ballRadius * 4)
+                ball.physicsBody = makeBallBody()
+            }
+            if reshape || resize {
+                ball.position = adjustedPosition(ball.position)
+            }
+            ball.physicsBody?.restitution = next.restitution
+            ball.physicsBody?.velocity = next.gravityEnabled ? velocity : constantSpeedVelocity(velocity)
+            ball.physicsBody?.isResting = false
+        }
+    }
+
+    // Stretch only the travel portions of the cycle, preserving the fixed holds.
+    private func retimeMotion(from old: C, to new: C) {
+        let segments: [(before: Double, after: Double)]
+        let impact = (impactHoldDuration, impactHoldDuration)
+        if arenaType == .piston {
+            segments = [(pistonTopHold, pistonTopHold), (old.piston.descent, new.piston.descent),
+                        impact, (old.piston.returnTime, new.piston.returnTime)]
+        } else {
+            if clock < old.swingDuration / 2 {
+                clock *= new.swingDuration / old.swingDuration
+                return
+            }
+            clock -= old.swingDuration / 2
+            segments = [impact, (old.swingDuration, new.swingDuration)]
+        }
+        let cycle = segments.reduce(0) { $0 + $1.before }
+        let cycles = floor(clock / cycle)
+        var remaining = clock - cycles * cycle
+        clock = arenaType == .round ? new.swingDuration / 2 : 0
+        for segment in segments {
+            let portion = min(remaining, segment.before)
+            clock += (cycles + portion / segment.before) * segment.after
+            remaining -= portion
+        }
+    }
+
+    private func adjustedPosition(_ point: CGPoint) -> CGPoint {
+        guard !valid(point) else { return point }
+        let inset = config.ballRadius + 0.5
+        if arenaType == .piston {
+            let bounds = square.insetBy(dx: inset, dy: inset)
+            var p = CGPoint(x: min(bounds.maxX, max(bounds.minX, point.x)),
+                            y: min(bounds.maxY, max(bounds.minY, point.y)))
+            if !valid(p) {
+                let below = pistonHead.position.y - inset
+                let above = pistonHead.position.y + pistonThickness + inset
+                let side = C.center.x + (p.x < C.center.x ? -1 : 1) * (pistonHalfWidth + inset)
+                let candidates = [CGPoint(x: side, y: p.y), CGPoint(x: p.x, y: below), CGPoint(x: p.x, y: above)]
+                p = candidates.filter(valid).min {
+                    hypot($0.x - p.x, $0.y - p.y) < hypot($1.x - p.x, $1.y - p.y)
+                } ?? p
+            }
+            return p
+        }
+
+        // Move displaced balls toward clear space above the blade on their own side.
+        let side: CGFloat = point.x < C.center.x ? -1 : 1
+        let target = polar(side * config.swingAngle / 2, config.bladeLength + 3 * inset)
+        let steps = max(1, Int(ceil(hypot(target.x - point.x, target.y - point.y) / inset)))
+        for step in 1...steps {
+            let t = CGFloat(step) / CGFloat(steps)
+            let candidate = CGPoint(x: point.x + t * (target.x - point.x), y: point.y + t * (target.y - point.y))
+            if valid(candidate) { return candidate }
+        }
+        return target
+    }
+
     func setActive(_ value: Bool) {
         active = value
         if !value { clearLaunchGuide() }
@@ -529,8 +632,8 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         whooshAudio.play(startTime: whooshPeak - remaining, restart: true)
     }
     private func advancePiston() {
-        let fall = 0.65 * config.swingDuration
-        let rise = 1.2 * config.swingDuration
+        let fall = config.piston.descent
+        let rise = config.piston.returnTime
         let impactTime = pistonTopHold + fall
         let liftTime = impactTime + impactHoldDuration
         let cycle = liftTime + rise

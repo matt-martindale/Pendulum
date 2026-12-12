@@ -1,18 +1,28 @@
 import SwiftUI
 import SpriteKit
 
-private enum ArenaPicker: Hashable {
-    case mode
-    case arena
-    #if SURVIVAL_PLAYTEST
-    case level
-    #endif
-}
+private struct ArenaPreview: Shape {
+    let arena: GameModel.Arena
 
-private struct ArenaPickerAnchors: PreferenceKey {
-    static let defaultValue: [ArenaPicker: Anchor<CGRect>] = [:]
-    static func reduce(value: inout [ArenaPicker: Anchor<CGRect>], nextValue: () -> [ArenaPicker: Anchor<CGRect>]) {
-        value.merge(nextValue(), uniquingKeysWith: { _, latest in latest })
+    func path(in rect: CGRect) -> Path {
+        let side = min(rect.width, rect.height)
+        let box = CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side)
+        var path = Path()
+        switch arena {
+        case .round:
+            path.addEllipse(in: box)
+            path.move(to: CGPoint(x: box.minX, y: box.midY))
+            path.addLine(to: CGPoint(x: box.midX, y: box.maxY - side * 0.13))
+            path.addLine(to: CGPoint(x: box.maxX, y: box.midY))
+            path.addEllipse(in: CGRect(x: box.midX - side * 0.065, y: box.maxY - side * 0.13,
+                                       width: side * 0.13, height: side * 0.13))
+        case .piston:
+            path.addRect(box)
+            path.addRect(CGRect(x: box.minX, y: box.maxY - side * 0.3, width: side, height: side * 0.08))
+            path.move(to: CGPoint(x: box.midX, y: box.maxY - side * 0.22))
+            path.addLine(to: CGPoint(x: box.midX, y: box.maxY))
+        }
+        return path
     }
 }
 
@@ -46,8 +56,13 @@ struct ContentView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showSettings = false
     @State private var showHistory = false
-    @State private var openPicker: ArenaPicker?
-    @State private var modeBeforeLastBallStanding: GameModel.Mode = .survival
+    @State private var showSetup = false
+    @State private var draftMode: GameModel.Mode = .survival
+    @State private var draftArena: GameModel.Arena = .round
+    @State private var draftLevel = 1
+    private let selectionFont = Font.subheadline.weight(.semibold)
+    private let selectionColor = Color(red: 0.75, green: 0.68, blue: 1)
+    @State private var showColorPicker = true
     @State private var confettiExpanded = false
     init() {
         let m = GameModel()
@@ -58,13 +73,13 @@ struct ContentView: View {
         GeometryReader { geo in
             VStack(spacing: 8) {
                 HStack {
-                    Button { showHistory = true } label: { Image(systemName: "trophy").frame(width:44,height:44) }.accessibilityLabel("Record history").disabled(model.hasRunInProgress)
+                    Button { showHistory = true } label: { Image(systemName: "trophy").frame(width:44,height:44) }.accessibilityLabel("Record history")
                     Spacer()
                     Text("P E N D U L U M").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     Spacer()
-                    Button { showSettings = true } label: { Image(systemName:"gearshape").frame(width:44,height:44) }.accessibilityLabel("Settings").disabled(model.hasRunInProgress || !model.resourcesReady)
+                    Button { showSettings = true } label: { Image(systemName:"gearshape").frame(width:44,height:44) }.accessibilityLabel("Settings").disabled(!model.resourcesReady)
                 }.padding(.horizontal, 12)
-                modePicker
+                setupButton
                 Text(GameModel.format(model.elapsed)).font(.system(size: 46, weight: .semibold, design: .rounded)).monospacedDigit().contentTransition(.identity)
                 switch model.mode {
                 case .survival:
@@ -72,11 +87,21 @@ struct ContentView: View {
                 case .arenaFill:
                     Text("LONGEST RUN  \(GameModel.format(model.best))").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 case .lastBallStanding:
-                    Text(model.survivorPick.map { "Your pick: \($0.title)" } ?? "Pick a survivor")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(model.survivorPick?.tint ?? Color.secondary)
+                    if model.phase == .ready {
+                        Button("Select Color") { showColorPicker = true }
+                            .font(.subheadline.weight(.semibold))
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .tint(selectionColor)
+                            .frame(minHeight: 44)
+                            .disabled(!model.resourcesReady)
+                    } else if let pick = model.survivorPick {
+                        Text("Your pick: \(pick.title)")
+                            .font(.caption)
+                            .foregroundStyle(pick.tint)
+                            .frame(minHeight: 44)
+                    }
                 }
-                arenaPicker
                 arenaView
                 Text("\(model.balls) \(model.balls == 1 ? "BALL" : "BALLS")").font(.system(size:32,weight:.black,design:.rounded)).monospacedDigit()
                 ProgressView(value: progress)
@@ -86,30 +111,18 @@ struct ContentView: View {
                 Spacer(minLength:12)
             }.frame(maxWidth:.infinity,maxHeight:.infinity).foregroundStyle(.white)
         }
-        .overlayPreferenceValue(ArenaPickerAnchors.self) { anchors in
-            if let openPicker, let anchor = anchors[openPicker], model.phase == .ready {
-                GeometryReader { geometry in
-                    let heading = geometry[anchor]
-                    ZStack(alignment: .top) {
-                        Color.clear.contentShape(Rectangle())
-                            .onTapGesture { self.openPicker = nil }
-                            .accessibilityHidden(true)
-                        pickerOptions(openPicker)
-                            .padding(.top, heading.maxY + 6)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-        }
         .background(Color(uiColor:C.background).ignoresSafeArea())
-        .onChange(of:scenePhase) { _, value in arena.setActive(value == .active && !showHistory && !showSettings) }
-        .onChange(of:showSettings) { _, value in arena.setActive(!value && !showHistory && scenePhase == .active) }
-        .onChange(of:showHistory) { _, value in arena.setActive(!value && !showSettings && scenePhase == .active) }
+        .onChange(of: arenaActive) { _, active in arena.setActive(active) }
+        .sheet(isPresented: $showSetup) { setupSheet }
         .sheet(isPresented:$showSettings) {
             SettingsView(model: model) { config in
                 if model.mode != .survival, config != model.configuration {
                     model.apply(config)
-                    rebuildArena()
+                    if model.hasRunInProgress {
+                        arena.updatePhysics(config)
+                    } else {
+                        rebuildArena()
+                    }
                 }
                 showSettings = false
             }
@@ -117,13 +130,7 @@ struct ContentView: View {
         .sheet(isPresented:$showHistory) { NavigationStack { List { Section("Longest run") { Text(GameModel.format(model.best)).font(.largeTitle.monospacedDigit()) }; Section("Recent runs") { if model.history.isEmpty { Text("No completed runs yet.").foregroundStyle(.secondary) }; ForEach(model.history) { r in HStack { VStack(alignment:.leading) { Text(GameModel.format(r.duration)).monospacedDigit(); Text(r.date,style:.date).font(.caption).foregroundStyle(.secondary) }; Spacer(); if r.newRecord { Image(systemName:"trophy.fill").foregroundStyle(.yellow) } } } } }.navigationTitle("Records").toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { showHistory=false } } } } }
         .accessibilityHidden(model.phase == .paused || model.phase == .finished || choosingSurvivor)
         .overlay {
-            if model.phase == .running {
-                Button(action: arena.pauseRun) {
-                    Color.clear.contentShape(Rectangle()).ignoresSafeArea()
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Pause game")
-            } else if model.phase == .paused {
+            if model.phase == .paused {
                 if model.showingSurvivorLoss {
                     survivorLoss
                 } else {
@@ -149,9 +156,22 @@ struct ContentView: View {
                             geometry.size.height / C.sceneSize.height)
             SpriteView(scene: arena, options: [.ignoresSiblingOrder, .allowsTransparency])
                 .id(ObjectIdentifier(arena))
-                .frame(width: C.sceneSize.width * scale, height: C.sceneSize.height * scale)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityLabel(model.arenaType == .round ? "Circular physics arena" : "Square piston arena")
+                .frame(width: C.sceneSize.width * scale, height: C.sceneSize.height * scale)
+                .overlay {
+                    if model.phase == .running {
+                        let diameter = 2 * model.arenaConfiguration.arenaRadius * scale
+                        let shape = model.arenaType == .round ? AnyShape(Circle()) : AnyShape(Rectangle())
+                        Button(action: arena.pauseRun) {
+                            Color.clear
+                                .frame(width: diameter, height: diameter)
+                                .contentShape(shape)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Pause game")
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: 600, maxHeight: .infinity)
         .background(Color(uiColor: C.background))
@@ -168,7 +188,7 @@ struct ContentView: View {
         guard model.resourcesReady else { return "Loading physics resources" }
         switch model.phase {
         case .ready: return model.mode == .lastBallStanding ? "Pick the last ball standing" : "Tap to place a ball, or pull back to aim"
-        case .running: return "Tap anywhere to pause"
+        case .running: return "Tap the arena to pause"
         case .paused: return "Game paused"
         case .finished: return model.mode == .arenaFill ? "Arena full" : "Round complete"
         }
@@ -180,146 +200,162 @@ struct ContentView: View {
         case .lastBallStanding: return Double(model.balls) / Double(SurvivorColor.allCases.count)
         }
     }
-    private var modeHeading: String {
-        switch model.mode {
-        case .survival: return "SURVIVAL"
-        case .arenaFill: return "TIME TO FULL"
-        case .lastBallStanding: return "LAST BALL STANDING"
-        }
+    private var arenaActive: Bool {
+        scenePhase == .active && !showHistory && !showSettings && !showSetup
     }
-    private func selectMode(_ mode: GameModel.Mode) {
-        guard model.phase == .ready, mode != model.mode else { return }
-        if mode == .lastBallStanding { modeBeforeLastBallStanding = model.mode }
+    private func applySetup(mode: GameModel.Mode, arenaType: GameModel.Arena, level: Int) {
+        guard model.phase == .ready else { return }
+        if mode != model.mode { showColorPicker = true }
         let previousConfiguration = model.arenaConfiguration
         let previousObstacles = model.arenaObstacles
+        let arenaChanged = arenaType != model.arenaType
         model.mode = mode
-        if model.arenaConfiguration != previousConfiguration || model.arenaObstacles != previousObstacles {
+        model.selectArena(arenaType)
+        #if SURVIVAL_PLAYTEST
+        _ = model.selectPlaytestLevel(level)
+        #endif
+        UserDefaults.standard.set(mode.rawValue, forKey: "gameMode")
+        UserDefaults.standard.set(arenaType.rawValue, forKey: "arenaType")
+        if arenaChanged || model.arenaConfiguration != previousConfiguration || model.arenaObstacles != previousObstacles {
             rebuildArena()
         }
     }
     private func rebuildArena() {
         model.resourcesReady = false
         arena = ArenaScene(model: model)
-        arena.setActive(scenePhase == .active && !showHistory && !showSettings)
+        arena.setActive(arenaActive)
     }
     private var choosingSurvivor: Bool {
-        model.resourcesReady && model.phase == .ready && model.mode == .lastBallStanding
+        showColorPicker && model.resourcesReady && model.phase == .ready && model.mode == .lastBallStanding
     }
-    private var modePicker: some View {
+    private var setupButton: some View {
         Button {
-            openPicker = .mode
+            draftMode = model.mode
+            draftArena = model.arenaType
+            draftLevel = model.survivalLevel
+            showSetup = true
         } label: {
-            HStack(spacing: 5) {
-                Text(modeHeading)
-                    .tracking(3)
-                Image(systemName: "chevron.up.chevron.down")
-                    .accessibilityHidden(true)
-            }
-            .font(.caption2.weight(.medium))
-            .foregroundStyle(.secondary)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Game mode")
-        .accessibilityValue(model.mode.rawValue)
-        .disabled(model.phase != .ready || !model.resourcesReady)
-        .anchorPreference(key: ArenaPickerAnchors.self, value: .bounds) { [.mode: $0] }
-    }
-    private var survivalHeading: some View {
-        HStack(spacing: 6) {
-            #if SURVIVAL_PLAYTEST
-            Button {
-                openPicker = .level
-            } label: {
-                HStack(spacing: 4) {
-                    Text("LEVEL \(model.survivalLevel)")
-                    Image(systemName: "chevron.up.chevron.down").accessibilityHidden(true)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Playtest level")
-            .accessibilityValue("\(model.survivalLevel)")
-            .disabled(model.phase != .ready || !model.resourcesReady)
-            .anchorPreference(key: ArenaPickerAnchors.self, value: .bounds) { [.level: $0] }
-            #else
-            Text("LEVEL \(model.survivalLevel)")
-            #endif
-            Text("·")
-            Text("TARGET \(GameModel.format(model.survivalTarget))")
-        }
-        .font(.caption.monospacedDigit())
-        .foregroundStyle(.secondary)
-    }
-    private var arenaPicker: some View {
-        Button {
-            openPicker = .arena
-        } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 10) {
+                ArenaPreview(arena: model.arenaType).stroke(lineWidth: 1.3).frame(width: 22, height: 22)
+                Text(model.mode.rawValue)
+                Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 18)
                 Text(model.arenaType.rawValue)
-                Image(systemName: "chevron.up.chevron.down").accessibilityHidden(true)
+                Image(systemName: "chevron.down").font(.caption.bold())
             }
-            .font(.caption.weight(.medium))
-            .foregroundStyle(.secondary)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Arena")
-        .accessibilityValue(model.arenaType.rawValue)
-        .disabled(model.phase != .ready || !model.resourcesReady)
-        .anchorPreference(key: ArenaPickerAnchors.self, value: .bounds) { [.arena: $0] }
-    }
-    private func pickerOptions(_ picker: ArenaPicker) -> some View {
-        VStack(spacing: 0) {
-            switch picker {
-            case .mode:
-                ForEach(GameModel.Mode.allCases, id: \.self) { mode in
-                    pickerRow(mode.rawValue, selected: model.mode == mode) { selectMode(mode) }
-                    if mode != .lastBallStanding { Divider() }
-                }
-            case .arena:
-                ForEach(GameModel.Arena.allCases, id: \.self) { arena in
-                    pickerRow(arena.rawValue, selected: model.arenaType == arena) {
-                        guard arena != model.arenaType else { return }
-                        model.selectArena(arena)
-                        rebuildArena()
-                    }
-                    if arena == .round { Divider() }
-                }
-            #if SURVIVAL_PLAYTEST
-            case .level:
-                ForEach(1...model.survivalLevels.count, id: \.self) { level in
-                    pickerRow("Level \(level)", selected: model.survivalLevel == level) {
-                        if model.selectPlaytestLevel(level) { rebuildArena() }
-                    }
-                    if level < model.survivalLevels.count { Divider() }
-                }
-            #endif
-            }
-        }
-        .frame(width: 216)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
-    }
-    private func pickerRow(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button {
-            openPicker = nil
-            action()
-        } label: {
-            HStack {
-                Text(title)
-                Spacer()
-                if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
-            }
-            .padding(.horizontal, 14)
+            .font(selectionFont)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
             .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            .background(.white.opacity(0.08), in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .padding(.horizontal, 12)
+        .accessibilityLabel("Game setup")
+        .accessibilityValue("\(model.mode.rawValue), \(model.arenaType.rawValue)")
+        .disabled(model.phase != .ready || !model.resourcesReady)
+        .opacity(model.phase == .ready ? 1 : 0)
     }
+
+    private var survivalHeading: some View {
+        Text("LEVEL \(model.survivalLevel)  ·  TARGET \(GameModel.format(model.survivalTarget))")
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+    }
+
+    private var setupSheet: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Text("Game setup").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button("Done") {
+                    applySetup(mode: draftMode, arenaType: draftArena, level: draftLevel)
+                    showSetup = false
+                }
+                .font(.headline)
+                .frame(minHeight: 44)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("MODE").font(.caption).foregroundStyle(.secondary)
+                    VStack(spacing: 0) {
+                        ForEach(GameModel.Mode.allCases, id: \.self) { mode in
+                            Button { draftMode = mode } label: {
+                                HStack(spacing: 14) {
+                                    Group {
+                                        switch mode {
+                                        case .survival: Image(systemName: "timer")
+                                        case .arenaFill: Image(systemName: "square.stack.3d.up")
+                                        case .lastBallStanding: Image(systemName: "trophy")
+                                        }
+                                    }.frame(width: 24).accessibilityHidden(true)
+                                    Text(mode.rawValue)
+                                    Spacer()
+                                    if draftMode == mode {
+                                        Image(systemName: "checkmark").foregroundStyle(selectionColor)
+                                    }
+                                }
+                                .frame(minHeight: 46)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(draftMode == mode ? .isSelected : [])
+                            if mode != .lastBallStanding { Divider() }
+                        }
+                    }
+                    #if SURVIVAL_PLAYTEST
+                    if draftMode == .survival {
+                        HStack {
+                            Text("Playtest level")
+                            Spacer()
+                            Picker("Playtest level", selection: $draftLevel) {
+                                ForEach(1...model.survivalLevels.count, id: \.self) { level in
+                                    Text("Level \(level)").tag(level)
+                                }
+                            }.labelsHidden()
+                        }
+                    }
+                    #endif
+                    Text("ARENA").font(.caption).foregroundStyle(.secondary).padding(.top, 8)
+                    HStack(spacing: 12) {
+                        ForEach(GameModel.Arena.allCases, id: \.self) { option in
+                            let selected = draftArena == option
+                            Button { draftArena = option } label: {
+                                VStack(spacing: 12) {
+                                    ArenaPreview(arena: option).stroke(lineWidth: 1.5)
+                                        .frame(width: 64, height: 64)
+                                    Text(option.rawValue)
+                                }
+                                .padding(.vertical, 16)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(.white.opacity(selected ? 0.08 : 0.02))
+                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 16)
+                                        .strokeBorder(selected ? selectionColor : .white.opacity(0.15), lineWidth: 2)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
+                    }.fixedSize(horizontal: false, vertical: true)
+                }.font(selectionFont)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 22)
+        .tint(selectionColor)
+        .preferredColorScheme(.dark)
+        .presentationBackground(Color(uiColor: C.background))
+        .presentationDetents([.height(480), .large])
+        .presentationDragIndicator(.visible)
+    }
+
     private var survivorPicker: some View {
         ZStack {
             Button {
-                selectMode(modeBeforeLastBallStanding)
+                showColorPicker = false
             } label: {
                 Color.black.opacity(0.68).ignoresSafeArea()
             }
@@ -521,30 +557,44 @@ struct SettingsView: View {
                             control("Gravity strength", Binding(get: { -draft.gravity }, set: { draft.gravity = -$0 }), 2...20, step: 0.2, unit: "")
                         } else {
                             control("Ball speed", $draft.zeroGravityLaunchSpeed, 30...300, step: 10, unit: "pt/s")
-                            Text("Your first ball launches diagonally down and right. All balls keep this speed as they bounce.")
+                            Text("All balls keep this speed as they bounce.")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                         control("Bounciness", $draft.restitution, 0.5...1, step: 0.01, unit: "")
                     }
-                    Section("Pendulum") {
-                        control("Swing duration", $draft.swingDuration, 0.8...4, step: 0.1, unit: "s")
-                        control("Swing angle", degrees($draft.swingAngle), 25...50, step: 1, unit: "°")
-                        control("Blade length", $draft.bladeLength, 100...165, step: 5, unit: "pt")
-                        control("Blade half-angle", degrees($draft.bladeHalfAngle), 7...15, step: 0.5, unit: "°")
-                        control("Hub radius", $draft.hubRadius, 18...30, step: 1, unit: "pt")
+                    Section(model.arenaType.rawValue) {
+                        switch model.arenaType {
+                        case .round:
+                            control("Swing duration", $draft.swingDuration, 0.8...4, step: 0.1, unit: "s")
+                            control("Swing angle", degrees($draft.swingAngle), 25...50, step: 1, unit: "°")
+                            control("Blade length", $draft.bladeLength, 100...165, step: 5, unit: "pt")
+                            control("Blade half-angle", degrees($draft.bladeHalfAngle), 7...15, step: 0.5, unit: "°")
+                            control("Hub radius", $draft.hubRadius, 18...30, step: 1, unit: "pt")
+                            control("Arena radius", $draft.arenaRadius, 170...190, step: 2, unit: "pt")
+                        case .piston:
+                            control("Descent time", $draft.piston.descent, 0.5...3, step: 0.05, unit: "s")
+                            control("Return time", $draft.piston.returnTime, 0.8...5, step: 0.1, unit: "s")
+                            control("Head width", $draft.piston.widthPercent, 20...65, step: 1, unit: "%")
+                            control("Head thickness", $draft.piston.thickness, 12...36, step: 2, unit: "pt")
+                            control("Arena side length", Binding(get: { draft.arenaRadius * 2 },
+                                                                set: { draft.arenaRadius = $0 / 2 }), 340...380, step: 4, unit: "pt")
+                        }
                     }
-                    Section {
-                        control("Arena radius", $draft.arenaRadius, 170...190, step: 2, unit: "pt")
-                        Stepper("Maximum balls: \(draft.maximumBalls)", value: $draft.maximumBalls, in: 50...650, step: 25)
-                    } header: { Text("Arena") } footer: {
-                        Text("Capacity is a fixed ball-count limit, not measured fullness. Large balls and high limits can cause crowding.")
+                    if model.mode == .arenaFill {
+                        Section("Capacity") {
+                            Stepper("Maximum balls: \(draft.maximumBalls)", value: $draft.maximumBalls, in: minimumCapacity...650, step: 25)
+                        }
                     }
                     Section {
                         Button("Restore default physics", role: .destructive) { draft = .defaults }
                     } footer: {
-                        Text("Physics changes start a fresh arena. Each configuration has its own longest run and history. Default records are preserved. Sound and haptics save immediately.")
+                        Text("Tap Done to apply physics changes. Active rounds continue with the new settings. Arena Fill records use the settings at the end of the round. Sound and haptics save immediately.")
                     }
-                    Section("How to play") { Text("Place one ball. Every genuine pinch creates two new balls. Aim for the longest time before the arena reaches capacity.") }
+                    Section("How to play") {
+                        Text(model.mode == .arenaFill
+                             ? "Place one ball. Each crushed ball creates two new balls. Keep the round going before the arena reaches capacity."
+                             : "Choose a color and see if it’s the last ball standing.")
+                    }
                 }
             }
             .navigationTitle("Settings")
@@ -555,6 +605,11 @@ struct SettingsView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { onApply(draft) } }
             }
         }
+    }
+
+    private var minimumCapacity: Int {
+        guard model.mode == .arenaFill, model.hasRunInProgress else { return 50 }
+        return max(50, (model.balls / 25 + 1) * 25)
     }
 
     private func degrees(_ value: Binding<CGFloat>) -> Binding<Double> {

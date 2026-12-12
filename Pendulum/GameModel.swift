@@ -53,15 +53,31 @@ final class GameModel: ObservableObject {
     @Published var result: GameResult?
     @Published var sound: Bool { didSet { UserDefaults.standard.set(sound, forKey: "sound") } }
     @Published var haptics: Bool { didSet { UserDefaults.standard.set(haptics, forKey: "haptics") } }
+    private static func configurationKey(for arena: Arena) -> String {
+        arena == .round ? "gameConfiguration" : "gameConfiguration.squarePiston"
+    }
+    private static func savedConfiguration(for arena: Arena) -> GameConfiguration {
+        guard let data = UserDefaults.standard.data(forKey: configurationKey(for: arena)),
+              let config = try? JSONDecoder().decode(GameConfiguration.self, from: data) else { return .defaults }
+        return config
+    }
     init() {
         let d = UserDefaults.standard
-        let config = (try? JSONDecoder().decode(GameConfiguration.self, from: d.data(forKey: "gameConfiguration") ?? Data())) ?? .defaults
-        configuration = config
-        let suffix = config.recordKey == GameConfiguration.defaults.recordKey ? "" : "." + config.recordKey
-        best = d.double(forKey: "best" + suffix)
-        history = (try? JSONDecoder().decode([GameResult].self, from: d.data(forKey: "history" + suffix) ?? Data())) ?? []
+        let selectedArena = Arena(rawValue: d.string(forKey: "arenaType") ?? "") ?? .round
+        let pistonKey = Self.configurationKey(for: .piston)
+        if d.data(forKey: pistonKey) == nil {
+            // Snapshot the formerly shared settings before either arena can change.
+            let shared = Self.savedConfiguration(for: .round)
+            d.set(try? JSONEncoder().encode(shared), forKey: pistonKey)
+        }
+        configuration = Self.savedConfiguration(for: selectedArena)
+        mode = Mode(rawValue: d.string(forKey: "gameMode") ?? "") ?? .survival
+        arenaType = selectedArena
+        best = 0
+        history = []
         sound = d.object(forKey: "sound") as? Bool ?? true
         haptics = d.object(forKey: "haptics") as? Bool ?? true
+        loadRecords()
     }
     func advanceSurvivalLevel() {
         guard survivalLevel < survivalLevels.count else { return }
@@ -82,6 +98,7 @@ final class GameModel: ObservableObject {
     func selectArena(_ arena: Arena) {
         guard phase == .ready, arenaType != arena else { return }
         arenaType = arena
+        configuration = Self.savedConfiguration(for: arena)
         loadRecords()
     }
     private func loadRecords() {
@@ -90,11 +107,12 @@ final class GameModel: ObservableObject {
         history = (try? JSONDecoder().decode([GameResult].self, from: d.data(forKey: "history" + recordSuffix) ?? Data())) ?? []
     }
     func apply(_ config: GameConfiguration) {
-        guard phase != .running, configuration != config else { return }
+        guard mode != .survival, configuration != config else { return }
         configuration = config
         let d = UserDefaults.standard
-        if let data = try? JSONEncoder().encode(config) { d.set(data, forKey: "gameConfiguration") }
+        if let data = try? JSONEncoder().encode(config) { d.set(data, forKey: Self.configurationKey(for: arenaType)) }
         loadRecords()
+        guard !hasRunInProgress else { return }
         resourcesReady = false; elapsed = 0; balls = 0; result = nil; phase = .ready
     }
     func finish(time: Double, count: Int, first: Double?) {
