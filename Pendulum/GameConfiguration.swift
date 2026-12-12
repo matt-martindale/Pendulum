@@ -8,7 +8,7 @@ struct GameConfiguration: Codable, Equatable {
         var widthPercent: CGFloat = 36
         var thickness: CGFloat = 22
 
-        // Preserve the original timing for saved games and Survival levels.
+        // Preserve the original timing for older saved games.
         init(swingDuration: Double) {
             descent = 0.65 * swingDuration
             returnTime = 1.2 * swingDuration
@@ -117,61 +117,6 @@ struct ArenaObstacle: Equatable {
     // Offset in points from the arena center. Positive x is right and positive y is up.
     let offset: CGPoint
     var rotationDegrees: CGFloat = 0
-}
-
-struct SurvivalLevel {
-    let seconds: Double
-    let arena: GameConfiguration
-    let obstacles: [ArenaObstacle]
-
-    // Presets are played in order. Supply any initializer argument to tune a single level.
-    static let presets: [SurvivalLevel] = [
-        SurvivalLevel(seconds: 15, swingDuration: 1, swingAngleDegrees: 35),
-        SurvivalLevel(seconds: 25, swingDuration: 1.2, swingAngleDegrees: 35, bladeLength: 155),
-        SurvivalLevel(seconds: 10, swingDuration: 1, swingAngleDegrees: 38, bladeLength: 155),
-        SurvivalLevel(seconds: 35, swingDuration: 0.9, swingAngleDegrees: 40, bladeLength: 160, obstacles: [
-            ArenaObstacle(shape: .circle(radius: 13), offset: CGPoint(x: -64, y: 58)),
-            ArenaObstacle(shape: .circle(radius: 13), offset: CGPoint(x: 64, y: 58))
-        ]),
-        SurvivalLevel(seconds: 45, swingDuration: 0.8, swingAngleDegrees: 42, bladeLength: 165, obstacles: [
-            ArenaObstacle(shape: .circle(radius: 13), offset: CGPoint(x: -64, y: 58)),
-            ArenaObstacle(shape: .rectangle(width: 40, height: 12),
-                          offset: CGPoint(x: 63, y: 80), rotationDegrees: 28)
-        ])
-    ]
-
-    // Distances are in points. A negative gravity value pulls down.
-    private init(
-        seconds: Double,
-        ballRadius: CGFloat = 7,
-        zeroGravityBallSpeed: CGFloat = 120,
-        gravity: CGFloat = 0,
-        restitution: CGFloat = 0.94,
-        arenaRadius: CGFloat = 184,
-        hubRadius: CGFloat = 25,
-        swingDuration: Double,
-        swingAngleDegrees: CGFloat,
-        bladeHalfAngleDegrees: CGFloat = 15,
-        bladeLength: CGFloat = 150,
-        obstacles: [ArenaObstacle] = []
-    ) {
-        var arena = GameConfiguration()
-        arena.ballRadius = ballRadius
-        arena.gravityEnabled = gravity != 0
-        arena.gravity = gravity
-        arena.zeroGravityLaunchSpeed = zeroGravityBallSpeed
-        arena.restitution = restitution
-        arena.arenaRadius = arenaRadius
-        arena.hubRadius = hubRadius
-        arena.swingDuration = swingDuration
-        arena.piston = .init(swingDuration: swingDuration)
-        arena.swingAngle = swingAngleDegrees * .pi / 180
-        arena.bladeHalfAngle = bladeHalfAngleDegrees * .pi / 180
-        arena.bladeLength = bladeLength
-        self.seconds = seconds
-        self.arena = arena
-        self.obstacles = obstacles
-    }
 }
 
 enum PhysicsCategory {

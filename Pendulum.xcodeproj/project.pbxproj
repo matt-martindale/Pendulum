@@ -30,6 +30,12 @@
 			path = GameConfiguration.swift;
 			sourceTree = "<group>";
 		};
+		AF63493BB05643EC9465AF81 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SurvivalLevel.swift;
+			sourceTree = "<group>";
+		};
 		2ECFD8C21CA374132376429C = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -78,6 +84,7 @@
 				BFFA5B6A06A08A8489C03DB8,
 				90DC82425FF4C198B3A0896A,
 				253B1F57EC637F8FAA56F9F7,
+				AF63493BB05643EC9465AF81,
 				2ECFD8C21CA374132376429C,
 				42C6D7D53F82C2B5495B84AB,
 				3EE762D60DECEA76B009B8A0,
@@ -122,6 +129,10 @@
 			isa = PBXBuildFile;
 			fileRef = 253B1F57EC637F8FAA56F9F7;
 		};
+		B53C98B704964943AE33054F = {
+			isa = PBXBuildFile;
+			fileRef = AF63493BB05643EC9465AF81;
+		};
 		2F3B3E170C2BE6AC5105D182 = {
 			isa = PBXBuildFile;
 			fileRef = AE39CD050D167D5B55164084;
@@ -134,6 +145,7 @@
 				A935BB691B6A810037D9BFD1,
 				6BFC58083A9258F63B2353C3,
 				795624C4895C59FEC099D359,
+				B53C98B704964943AE33054F,
 				2F3B3E170C2BE6AC5105D182,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

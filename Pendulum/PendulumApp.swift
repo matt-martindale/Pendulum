@@ -317,15 +317,15 @@ struct ContentView: View {
         if mode != model.mode { showColorPicker = true }
         let previousConfiguration = model.arenaConfiguration
         let previousObstacles = model.arenaObstacles
-        let arenaChanged = arenaType != model.arenaType
+        let previousArena = model.arenaType
         model.mode = mode
         model.selectArena(arenaType)
         #if SURVIVAL_PLAYTEST
         _ = model.selectPlaytestLevel(level)
         #endif
         UserDefaults.standard.set(mode.rawValue, forKey: "gameMode")
-        UserDefaults.standard.set(arenaType.rawValue, forKey: "arenaType")
-        if arenaChanged || model.arenaConfiguration != previousConfiguration || model.arenaObstacles != previousObstacles {
+        UserDefaults.standard.set(model.manualArena.rawValue, forKey: "arenaType")
+        if previousArena != model.arenaType || model.arenaConfiguration != previousConfiguration || model.arenaObstacles != previousObstacles {
             rebuildArena()
         }
     }
@@ -341,7 +341,7 @@ struct ContentView: View {
     private var setupButton: some View {
         Button {
             draftMode = model.mode
-            draftArena = model.arenaType
+            draftArena = model.manualArena
             draftLevel = model.survivalLevel
             showSetup = true
         } label: {
@@ -432,29 +432,42 @@ struct ContentView: View {
                         }
                     }
                     #endif
-                    Text("ARENA").font(.caption).foregroundStyle(.secondary).padding(.top, 8)
-                    HStack(spacing: 12) {
-                        ForEach(GameModel.Arena.allCases, id: \.self) { option in
-                            let selected = draftArena == option
-                            Button { draftArena = option } label: {
-                                VStack(spacing: 12) {
-                                    ArenaPreview(arena: option).stroke(lineWidth: 1.5)
-                                        .frame(width: 64, height: 64)
-                                    Text(option.rawValue)
-                                }
-                                .padding(.vertical, 16)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .background(.white.opacity(selected ? 0.08 : 0.02))
-                                .clipShape(RoundedRectangle(cornerRadius: 16))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 16)
-                                        .strokeBorder(selected ? selectionColor : .white.opacity(0.15), lineWidth: 2)
-                                }
+                    if draftMode == .survival {
+                        let level = model.survivalLevels[draftLevel - 1]
+                        HStack(spacing: 14) {
+                            ArenaPreview(arena: level.arenaType).stroke(lineWidth: 1.5)
+                                .frame(width: 48, height: 48)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Level \(draftLevel) · \(level.arenaType.rawValue)")
+                                Text("Survive \(level.seconds.formatted()) seconds").foregroundStyle(selectionColor)
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(selected ? .isSelected : [])
                         }
-                    }.fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, 10)
+                    } else {
+                        Text("ARENA").font(.caption).foregroundStyle(.secondary).padding(.top, 8)
+                        HStack(spacing: 12) {
+                            ForEach(GameModel.Arena.allCases, id: \.self) { option in
+                                let selected = draftArena == option
+                                Button { draftArena = option } label: {
+                                    VStack(spacing: 12) {
+                                        ArenaPreview(arena: option).stroke(lineWidth: 1.5)
+                                            .frame(width: 64, height: 64)
+                                        Text(option.rawValue)
+                                    }
+                                    .padding(.vertical, 16)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .background(.white.opacity(selected ? 0.08 : 0.02))
+                                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 16)
+                                            .strokeBorder(selected ? selectionColor : .white.opacity(0.15), lineWidth: 2)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(selected ? .isSelected : [])
+                            }
+                        }.fixedSize(horizontal: false, vertical: true)
+                    }
                 }.font(selectionFont)
             }
         }
@@ -528,14 +541,15 @@ struct ContentView: View {
                 Text(GameModel.format(model.elapsed))
                     .font(.title.monospacedDigit())
                 if won && !hasNextLevel {
-                    Text("All five levels complete").font(.subheadline).foregroundStyle(.secondary)
+                    Text("All \(model.survivalLevels.count) levels complete").font(.subheadline).foregroundStyle(.secondary)
                 }
                 Button(won ? (hasNextLevel ? "Next Level" : "Play Again") : "Try Again") {
+                    let previousArena = model.arenaType
                     let previousConfiguration = model.arenaConfiguration
                     let previousObstacles = model.arenaObstacles
                     arena.reset()
                     if won && hasNextLevel { model.advanceSurvivalLevel() }
-                    if model.arenaConfiguration != previousConfiguration || model.arenaObstacles != previousObstacles {
+                    if model.arenaType != previousArena || model.arenaConfiguration != previousConfiguration || model.arenaObstacles != previousObstacles {
                         rebuildArena()
                     }
                 }

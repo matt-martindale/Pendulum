@@ -35,15 +35,17 @@ final class GameModel: ObservableObject {
     @Published var audioPreparationFailed = false
     @Published var phase: Phase = .ready
     @Published var mode: Mode = .survival
-    @Published private(set) var arenaType: Arena = .round
-    let survivalLevels = SurvivalLevel.presets
+    @Published private(set) var manualArena: Arena = .round
+    var arenaType: Arena { mode == .survival ? currentLevel.arenaType : manualArena }
     @Published private(set) var survivalLevel = 1
-    var survivalTarget: TimeInterval { survivalLevels[survivalLevel - 1].seconds }
+    let survivalLevels = SurvivalLevel.levels
+    private var currentLevel: SurvivalLevel { survivalLevels[survivalLevel - 1] }
+    var survivalTarget: TimeInterval { currentLevel.seconds }
     var arenaConfiguration: GameConfiguration {
-        mode == .survival ? survivalLevels[survivalLevel - 1].arena : configuration
+        mode == .survival ? currentLevel.arena : configuration
     }
     var arenaObstacles: [ArenaObstacle] {
-        mode == .survival && arenaType == .round ? survivalLevels[survivalLevel - 1].obstacles : []
+        mode == .survival ? currentLevel.obstacles : []
     }
     @Published var survivorPick: SurvivorColor?
     @Published var survivingColor: SurvivorColor?
@@ -80,7 +82,7 @@ final class GameModel: ObservableObject {
         }
         configuration = Self.savedConfiguration(for: selectedArena)
         mode = Mode(rawValue: d.string(forKey: "gameMode") ?? "") ?? .survival
-        arenaType = selectedArena
+        manualArena = selectedArena
         best = 0
         history = []
         sound = d.object(forKey: "sound") as? Bool ?? true
@@ -101,11 +103,11 @@ final class GameModel: ObservableObject {
     #endif
     private var recordSuffix: String {
         let configurationSuffix = configuration.recordKey == GameConfiguration.originalRecordKey ? "" : "." + configuration.recordKey
-        return arenaType == .piston ? ".squarePiston" + configurationSuffix : configurationSuffix
+        return manualArena == .piston ? ".squarePiston" + configurationSuffix : configurationSuffix
     }
     func selectArena(_ arena: Arena) {
-        guard phase == .ready, arenaType != arena else { return }
-        arenaType = arena
+        guard phase == .ready, mode != .survival, manualArena != arena else { return }
+        manualArena = arena
         configuration = Self.savedConfiguration(for: arena)
         loadRecords()
     }

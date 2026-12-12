@@ -334,6 +334,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                         dy: p.y < C.center.y ? normal.dy : -normal.dy)
     }
     private func valid(_ p: CGPoint) -> Bool {
+        guard !obstaclePlacementMasks.contains(where: { $0.contains(p) }) else { return false }
         if arenaType == .piston {
             let radius = config.ballRadius
             guard square.insetBy(dx: radius, dy: radius).contains(p), cornerDistance(p) >= radius else { return false }
@@ -347,7 +348,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let r=hypot(x,y), a=atan2(x,y)
         guard r>config.hubRadius+config.ballRadius, abs(a)<config.swingAngle+config.bladeHalfAngle-asin(min(1,config.ballRadius/r)) else { return false }
         if r<config.bladeLength+config.ballRadius && abs(a-bladeAngle)<config.bladeHalfAngle+0.12 { return false }
-        return !obstaclePlacementMasks.contains { $0.contains(p) }
+        return true
     }
     private var canPlaceBall: Bool {
         active && resourcesReady && model?.phase == .ready && model?.mode != .lastBallStanding
