@@ -77,16 +77,16 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         super.init(size: C.sceneSize)
         scaleMode = .aspectFit
         backgroundColor = C.background
+    }
+    required init?(coder: NSCoder) { fatalError("Use init(model:)") }
+    override func didMove(to view: SKView) {
+        guard !configured else { return }; configured = true
         // Load in parallel with scene attachment, even when playback is muted.
         preparation.enter()
         SKTexture.preload(Self.ballTextures) { [preparation] in preparation.leave() }
         for sound in [crushAudio, hammerAudio, whooshAudio] {
             sound.prepare(in: preparation)
         }
-    }
-    required init?(coder: NSCoder) { fatalError("Use init(model:)") }
-    override func didMove(to view: SKView) {
-        guard !configured else { return }; configured = true
         view.preferredFramesPerSecond = 60
         physicsWorld.gravity = CGVector(dx: 0, dy: config.effectiveGravity)
         physicsWorld.contactDelegate = self

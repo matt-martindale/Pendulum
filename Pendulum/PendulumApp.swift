@@ -1,6 +1,64 @@
 import SwiftUI
 import SpriteKit
 
+private struct LoadingBall: UIViewRepresentable {
+    func makeUIView(context: Context) -> BallView { BallView() }
+    func updateUIView(_ view: BallView, context: Context) {}
+
+    final class BallView: UIView {
+        private let ball = CALayer()
+        private let physics = GameConfiguration.defaults
+        private var animatedSize = CGSize.zero
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            let radius = physics.ballRadius
+            ball.bounds = CGRect(x: 0, y: 0, width: 2 * radius, height: 2 * radius)
+            ball.cornerRadius = radius
+            ball.backgroundColor = GameConfiguration.palette[0].cgColor
+            ball.shadowColor = ball.backgroundColor
+            ball.shadowOffset = .zero
+            ball.shadowRadius = 5
+            ball.shadowOpacity = 0.9
+            ball.shadowPath = CGPath(ellipseIn: ball.bounds, transform: nil)
+            let highlight = CALayer()
+            highlight.frame = CGRect(x: 0.38 * radius, y: 0.38 * radius, width: 0.6 * radius, height: 0.6 * radius)
+            highlight.cornerRadius = 0.3 * radius
+            highlight.backgroundColor = UIColor.white.withAlphaComponent(0.65).cgColor
+            ball.addSublayer(highlight)
+            layer.addSublayer(ball)
+        }
+
+        required init?(coder: NSCoder) { fatalError("Use init(frame:)") }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            let r = physics.ballRadius
+            guard bounds.size != animatedSize, bounds.width > 2 * r, bounds.height > 2 * r else { return }
+            animatedSize = bounds.size
+            let velocity = physics.initialVelocity
+            // Independent linear tracks let the compositor bounce both axes without app-frame callbacks.
+            animate("position.x", length: bounds.width, start: bounds.width - r - 24, speed: velocity.dx)
+            animate("position.y", length: bounds.height, start: bounds.height * 0.27, speed: -velocity.dy)
+        }
+
+        private func animate(_ key: String, length: CGFloat, start: CGFloat, speed: CGFloat) {
+            let r = physics.ballRadius
+            guard speed > 0 else { return }
+            let track = CABasicAnimation(keyPath: key)
+            track.fromValue = r
+            track.toValue = length - r
+            track.duration = Double((length - 2 * r) / speed)
+            track.timeOffset = Double(max(0, start - r) / speed)
+            track.timingFunction = CAMediaTimingFunction(name: .linear)
+            track.autoreverses = true
+            track.repeatCount = .infinity
+            ball.add(track, forKey: key)
+        }
+    }
+}
+
 private struct ArenaPreview: Shape {
     let arena: GameModel.Arena
 
@@ -52,6 +110,7 @@ private struct PopupButtonStyle: ButtonStyle {
 struct ContentView: View {
     @StateObject private var model: GameModel
     @State private var arena: ArenaScene
+    @State private var attachScene = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showSettings = false
@@ -102,7 +161,16 @@ struct ContentView: View {
                             .frame(minHeight: 44)
                     }
                 }
-                arenaView
+                Group {
+                    if attachScene {
+                        arenaView
+                    } else {
+                        Color.clear.onAppear {
+                            // Commit the loading screen before attaching SpriteKit.
+                            DispatchQueue.main.async { attachScene = true }
+                        }
+                    }
+                }
                 Text("\(model.balls) \(model.balls == 1 ? "BALL" : "BALLS")").font(.system(size:32,weight:.black,design:.rounded)).monospacedDigit()
                 ProgressView(value: progress)
                     .tint(model.mode == .lastBallStanding ? model.survivorPick?.tint ?? .pink : .pink)
@@ -156,6 +224,9 @@ struct ContentView: View {
             if !model.resourcesReady {
                 ZStack {
                     Color(uiColor: C.background).ignoresSafeArea()
+                    if !reduceMotion && !model.audioPreparationFailed {
+                        LoadingBall().ignoresSafeArea()
+                    }
                     VStack(spacing: 20) {
                         Text("P E N D U L U M").font(.headline).foregroundStyle(.white)
                         if model.audioPreparationFailed {
