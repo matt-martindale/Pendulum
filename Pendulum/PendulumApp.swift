@@ -8,6 +8,8 @@ private struct LoadingBall: UIViewRepresentable {
     final class BallView: UIView {
         private let ball = CALayer()
         private let physics = GameConfiguration.defaults
+        private let start = CGPoint(x: CGFloat.random(in: 0...1), y: CGFloat.random(in: 0...1))
+        private let angle = CGFloat.random(in: 0..<(2 * .pi))
         private var animatedSize = CGSize.zero
 
         override init(frame: CGRect) {
@@ -37,20 +39,22 @@ private struct LoadingBall: UIViewRepresentable {
             let r = physics.ballRadius
             guard bounds.size != animatedSize, bounds.width > 2 * r, bounds.height > 2 * r else { return }
             animatedSize = bounds.size
-            let velocity = physics.initialVelocity
+            let speed = physics.zeroGravityLaunchSpeed
+            ball.position = CGPoint(x: r + start.x * (bounds.width - 2 * r),
+                                    y: r + start.y * (bounds.height - 2 * r))
             // Independent linear tracks let the compositor bounce both axes without app-frame callbacks.
-            animate("position.x", length: bounds.width, start: bounds.width - r - 24, speed: velocity.dx)
-            animate("position.y", length: bounds.height, start: bounds.height * 0.27, speed: -velocity.dy)
+            animate("position.x", length: bounds.width, fraction: start.x, velocity: speed * cos(angle))
+            animate("position.y", length: bounds.height, fraction: start.y, velocity: speed * sin(angle))
         }
 
-        private func animate(_ key: String, length: CGFloat, start: CGFloat, speed: CGFloat) {
+        private func animate(_ key: String, length: CGFloat, fraction: CGFloat, velocity: CGFloat) {
             let r = physics.ballRadius
-            guard speed > 0 else { return }
+            guard abs(velocity) > 0.0001 else { return }
             let track = CABasicAnimation(keyPath: key)
-            track.fromValue = r
-            track.toValue = length - r
-            track.duration = Double((length - 2 * r) / speed)
-            track.timeOffset = Double(max(0, start - r) / speed)
+            track.fromValue = velocity > 0 ? r : length - r
+            track.toValue = velocity > 0 ? length - r : r
+            track.duration = Double((length - 2 * r) / abs(velocity))
+            track.timeOffset = track.duration * Double(velocity > 0 ? fraction : 1 - fraction)
             track.timingFunction = CAMediaTimingFunction(name: .linear)
             track.autoreverses = true
             track.repeatCount = .infinity
@@ -111,6 +115,7 @@ struct ContentView: View {
     @StateObject private var model: GameModel
     @State private var arena: ArenaScene
     @State private var attachScene = false
+    @State private var hasLoadedArena = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showSettings = false
@@ -183,6 +188,9 @@ struct ContentView: View {
         }
         .background(Color(uiColor:C.background).ignoresSafeArea())
         .onChange(of: arenaActive) { _, active in arena.setActive(active) }
+        .onChange(of: model.resourcesReady) { _, ready in
+            if ready { hasLoadedArena = true }
+        }
         .sheet(isPresented: $showSetup) { setupSheet }
         .sheet(isPresented:$showSettings) {
             SettingsView(model: model) { config in
@@ -221,7 +229,7 @@ struct ContentView: View {
         .allowsHitTesting(model.resourcesReady)
         .accessibilityHidden(!model.resourcesReady)
         .overlay {
-            if !model.resourcesReady {
+            if !model.resourcesReady && (!hasLoadedArena || model.audioPreparationFailed) {
                 ZStack {
                     Color(uiColor: C.background).ignoresSafeArea()
                     if !reduceMotion && !model.audioPreparationFailed {
