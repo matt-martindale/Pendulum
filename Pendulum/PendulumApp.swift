@@ -71,6 +71,19 @@ private struct ArenaPreview: Shape {
         let box = CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side)
         var path = Path()
         switch arena {
+        case .circle, .square, .octagon:
+            path.addLines(arena.noteVertices(in: box))
+            path.closeSubpath()
+            let r = side * 0.115
+            for sign: CGFloat in [-1, 1] {
+                path.move(to: CGPoint(x: box.midX - sign * r, y: box.midY - 1.8 * r))
+                path.addCurve(to: CGPoint(x: box.midX, y: box.midY),
+                              control1: CGPoint(x: box.midX + sign * r, y: box.midY - 2.4 * r),
+                              control2: CGPoint(x: box.midX + sign * 1.6 * r, y: box.midY - 0.5 * r))
+                path.addCurve(to: CGPoint(x: box.midX + sign * r, y: box.midY + 1.8 * r),
+                              control1: CGPoint(x: box.midX - sign * 1.6 * r, y: box.midY + 0.5 * r),
+                              control2: CGPoint(x: box.midX - sign * r, y: box.midY + 2.4 * r))
+            }
         case .round:
             path.addEllipse(in: box)
             path.move(to: CGPoint(x: box.minX, y: box.midY))
@@ -122,6 +135,7 @@ struct ContentView: View {
     @State private var showHistory = false
     @State private var showSetup = false
     @State private var draftMode: GameModel.Mode = .survival
+    @State private var draftNoteArena: GameModel.Arena = .octagon
     @State private var draftArena: GameModel.Arena = .round
     @State private var draftLevel = 1
     private let selectionFont = Font.subheadline.weight(.semibold)
@@ -146,6 +160,9 @@ struct ContentView: View {
                 setupButton
                 Text(GameModel.format(model.elapsed)).font(.system(size: 46, weight: .semibold, design: .rounded)).monospacedDigit().contentTransition(.identity)
                 switch model.mode {
+                case .notes:
+                    Text(model.litNotes == model.noteCount ? "All notes lit!" : "\(model.litNotes) / \(model.noteCount) notes lit")
+                        .font(.headline.monospacedDigit())
                 case .survival:
                     survivalHeading
                 case .arenaFill:
@@ -193,8 +210,17 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showSetup) { setupSheet }
         .sheet(isPresented:$showSettings) {
-            SettingsView(model: model) { config in
-                if model.mode != .survival, config != model.configuration {
+            SettingsView(model: model) { config, notes in
+                if model.mode == .notes {
+                    let rebuild = notes.changesLayout(from: model.noteSettings)
+                    model.noteSettings = notes
+                    if rebuild {
+                        if model.hasRunInProgress { arena.reset() }
+                        rebuildArena()
+                    } else {
+                        arena.updateNoteSpeed(notes.speedPercent)
+                    }
+                } else if model.mode != .survival, config != model.configuration {
                     model.apply(config)
                     if model.hasRunInProgress {
                         arena.updatePhysics(config)
@@ -221,6 +247,11 @@ struct ContentView: View {
                     survivalResults
                 } else if model.mode == .lastBallStanding {
                     survivorResults
+                } else if model.mode == .notes {
+                    resultPopup(won: true, title: "All notes lit!", tint: .yellow) {
+                        Label("\(model.noteCount) \(model.noteCount == 1 ? "note" : "notes") · \(model.noteArena.rawValue)", systemImage: "music.note")
+                            .foregroundStyle(.secondary)
+                    }
                 } else if let result = model.result {
                     results(result)
                 }
@@ -256,7 +287,7 @@ struct ContentView: View {
                             geometry.size.height / C.sceneSize.height)
             SpriteView(scene: arena, options: [.ignoresSiblingOrder, .allowsTransparency])
                 .id(ObjectIdentifier(arena))
-                .accessibilityLabel(model.arenaType == .round ? "Circular physics arena" : "Square piston arena")
+                .accessibilityLabel(model.arenaType.rawValue + " arena")
                 .frame(width: C.sceneSize.width * scale, height: C.sceneSize.height * scale)
                 .overlay {
                     if showingPlacementHint {
@@ -274,8 +305,15 @@ struct ContentView: View {
                     } else if model.phase == .running {
                         let diameter = 2 * model.arenaConfiguration.arenaRadius * scale
                         let bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
-                        let shape = model.arenaType == .round ? AnyShape(Circle())
-                            : AnyShape(Path(model.arenaConfiguration.pistonOutline(in: bounds, yDown: true)))
+                        let shape: AnyShape = switch model.arenaType {
+                        case .round, .circle: AnyShape(Circle())
+                        case .square: AnyShape(Rectangle())
+                        case .octagon: AnyShape(Path { path in
+                            path.addLines(model.arenaType.noteVertices(in: bounds))
+                            path.closeSubpath()
+                        })
+                        case .piston: AnyShape(Path(model.arenaConfiguration.pistonOutline(in: bounds, yDown: true)))
+                        }
                         Button(action: arena.pauseRun) {
                             Color.clear
                                 .frame(width: diameter, height: diameter)
@@ -304,6 +342,7 @@ struct ContentView: View {
     }
     private var progress: Double {
         switch model.mode {
+        case .notes: return Double(model.litNotes) / Double(model.noteCount)
         case .survival: return min(model.elapsed / model.survivalTarget, 1)
         case .arenaFill: return Double(model.balls) / Double(model.configuration.maximumBalls)
         case .lastBallStanding: return Double(model.balls) / Double(SurvivorColor.allCases.count)
@@ -318,6 +357,7 @@ struct ContentView: View {
         let previousConfiguration = model.arenaConfiguration
         let previousObstacles = model.arenaObstacles
         let previousArena = model.arenaType
+        if mode == .notes { model.noteArena = draftNoteArena }
         model.mode = mode
         model.selectArena(arenaType)
         #if SURVIVAL_PLAYTEST
@@ -340,6 +380,7 @@ struct ContentView: View {
     }
     private var setupButton: some View {
         Button {
+            draftNoteArena = model.noteArena
             draftMode = model.mode
             draftArena = model.manualArena
             draftLevel = model.survivalLevel
@@ -400,6 +441,7 @@ struct ContentView: View {
                                 HStack(spacing: 14) {
                                     Group {
                                         switch mode {
+                                        case .notes: Image(systemName: "music.note")
                                         case .survival: Image(systemName: "timer")
                                         case .arenaFill: Image(systemName: "square.stack.3d.up")
                                         case .lastBallStanding: Image(systemName: "trophy")
@@ -416,7 +458,7 @@ struct ContentView: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(draftMode == mode ? .isSelected : [])
-                            if mode != .lastBallStanding { Divider() }
+                            if mode != .notes { Divider() }
                         }
                     }
                     #if SURVIVAL_PLAYTEST
@@ -444,15 +486,18 @@ struct ContentView: View {
                         }
                         .padding(.vertical, 10)
                     } else {
+                        let music = draftMode == .notes
+                        let selection = music ? $draftNoteArena : $draftArena
+                        let options = music ? GameModel.Arena.noteArenas : [.round, .piston]
                         Text("ARENA").font(.caption).foregroundStyle(.secondary).padding(.top, 8)
                         HStack(spacing: 12) {
-                            ForEach(GameModel.Arena.allCases, id: \.self) { option in
-                                let selected = draftArena == option
-                                Button { draftArena = option } label: {
+                            ForEach(options, id: \.self) { option in
+                                let selected = selection.wrappedValue == option
+                                Button { selection.wrappedValue = option } label: {
                                     VStack(spacing: 12) {
                                         ArenaPreview(arena: option).stroke(lineWidth: 1.5)
                                             .frame(width: 64, height: 64)
-                                        Text(option.rawValue)
+                                        Text(option.rawValue).lineLimit(1).minimumScaleFactor(0.75)
                                     }
                                     .padding(.vertical, 16)
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -467,6 +512,10 @@ struct ContentView: View {
                                 .accessibilityAddTraits(selected ? .isSelected : [])
                             }
                         }.fixedSize(horizontal: false, vertical: true)
+                        if music {
+                            Text("Launch one ball. Each crush splits a ball in two, up to \(GameModel.noteBallLimit) balls. Each note plays once.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
                     }
                 }.font(selectionFont)
             }
@@ -563,7 +612,17 @@ struct ContentView: View {
     private var survivorResults: some View {
         let survivor = model.survivingColor
         let won = survivor != nil && survivor == model.survivorPick
-        return ZStack {
+        let title = won ? "You picked the winner!" : survivor == nil ? "No balls survived" : "\(survivor?.title ?? "") wins"
+        return resultPopup(won: won, title: title, tint: survivor?.tint ?? .pink) {
+            if let survivor {
+                Label("\(survivor.title) was the last ball standing", systemImage: "circle.fill")
+                    .foregroundStyle(survivor.tint)
+            }
+        }
+    }
+    private func resultPopup<Detail: View>(won: Bool, title: String, tint: Color,
+                                           @ViewBuilder detail: () -> Detail) -> some View {
+        ZStack {
             Color.black.opacity(0.68).ignoresSafeArea()
             VStack(spacing: 16) {
                 ZStack {
@@ -586,15 +645,11 @@ struct ContentView: View {
                 }
                 .frame(height: 68)
                 .accessibilityHidden(true)
-                Text(won ? "You picked the winner!" : survivor == nil ? "No balls survived" : "\(survivor?.title ?? "") wins")
-                    .font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                if let survivor {
-                    Label("\(survivor.title) was the last ball standing", systemImage: "circle.fill")
-                        .foregroundStyle(survivor.tint)
-                }
+                Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                detail()
                 Text(GameModel.format(model.elapsed)).font(.title3.monospacedDigit())
                 Button("Play Again", action: arena.reset)
-                    .buttonStyle(PopupButtonStyle(border: survivor?.tint ?? .pink))
+                    .buttonStyle(PopupButtonStyle(border: tint))
             }
             .multilineTextAlignment(.center)
             .padding(28).frame(maxWidth: 340)
@@ -662,13 +717,16 @@ struct ContentView: View {
 struct SettingsView: View {
     @ObservedObject var model: GameModel
     @State private var draft: GameConfiguration
+    @State private var notes: NoteSettings
+    @State private var confirmRestart = false
     @Environment(\.dismiss) private var dismiss
-    let onApply: (GameConfiguration) -> Void
+    let onApply: (GameConfiguration, NoteSettings) -> Void
 
-    init(model: GameModel, onApply: @escaping (GameConfiguration) -> Void) {
+    init(model: GameModel, onApply: @escaping (GameConfiguration, NoteSettings) -> Void) {
         self.model = model
         self.onApply = onApply
         _draft = State(initialValue: model.configuration)
+        _notes = State(initialValue: model.noteSettings)
     }
 
     var body: some View {
@@ -678,7 +736,19 @@ struct SettingsView: View {
                     Toggle("Sound", isOn: $model.sound)
                     Toggle("Haptics", isOn: $model.haptics)
                 }
-                if model.mode != .survival {
+                if model.mode == .notes {
+                    Section("Note Hunt") {
+                        control("Note pads", Binding(get: { Double(notes.count) },
+                            set: { notes.count = Int($0.rounded()) }), 1...Double(GameModel.noteRange.upperBound), step: 1, unit: "")
+                    }
+                    Section("Spinning S obstacle") {
+                        control("Size", $notes.sizePercent, NoteSettings.sizeRange, step: 5, unit: "%")
+                        control("Rotation speed", $notes.speedPercent, NoteSettings.speedRange, step: 5, unit: "%")
+                    }
+                    Section {
+                        Button("Restore Note Hunt defaults") { notes = NoteSettings() }
+                    }
+                } else if model.mode != .survival {
                     Section("Ball physics") {
                         control("Ball size", $draft.ballRadius, 3...10, step: 0.5, unit: "")
                         Toggle("Gravity", isOn: $draft.gravityEnabled)
@@ -693,6 +763,7 @@ struct SettingsView: View {
                     }
                     Section(model.arenaType.rawValue) {
                         switch model.arenaType {
+                        case .octagon, .circle, .square: EmptyView()
                         case .round:
                             control("Swing duration", $draft.swingDuration, 0.8...4, step: 0.1, unit: "s")
                             control("Swing angle", degrees($draft.swingAngle), 25...50, step: 1, unit: "°")
@@ -735,7 +806,21 @@ struct SettingsView: View {
                 if model.mode != .survival {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { onApply(draft) } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        if model.mode == .notes && model.hasRunInProgress && notes.changesLayout(from: model.noteSettings) {
+                            confirmRestart = true
+                        } else {
+                            onApply(draft, notes)
+                        }
+                    }
+                }
+            }
+            .alert("Restart Note Hunt?", isPresented: $confirmRestart) {
+                Button("Restart", role: .destructive) { onApply(draft, notes) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Changing the pad count or obstacle size clears the balls, lit pads, and timer.")
             }
         }
     }

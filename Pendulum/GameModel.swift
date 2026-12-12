@@ -17,8 +17,24 @@ struct GameResult: Codable, Identifiable {
     let newRecord: Bool
 }
 
+struct NoteSettings: Equatable {
+    static let sizeRange: ClosedRange<Double> = 50...150
+    static let speedRange: ClosedRange<Double> = 25...200
+    var count = 16
+    var sizePercent = 100.0
+    var speedPercent = 100.0
+
+    func changesLayout(from old: NoteSettings) -> Bool {
+        count != old.count || sizePercent != old.sizePercent
+    }
+}
+
 final class GameModel: ObservableObject {
     enum Arena: String, CaseIterable {
+        static let noteArenas: [Arena] = [.octagon, .circle, .square]
+        case circle = "Circle"
+        case square = "Square"
+        case octagon = "Octagon"
         case round = "Round Pendulum"
         case piston = "Square Piston"
     }
@@ -26,6 +42,7 @@ final class GameModel: ObservableObject {
         case survival = "Survival"
         case arenaFill = "Arena Fill"
         case lastBallStanding = "Last Ball Standing"
+        case notes = "Note Hunt"
     }
     enum Phase { case ready, running, paused, finished }
     var hasRunInProgress: Bool { phase == .running || phase == .paused }
@@ -36,13 +53,32 @@ final class GameModel: ObservableObject {
     @Published var phase: Phase = .ready
     @Published var mode: Mode = .survival
     @Published private(set) var manualArena: Arena = .round
-    var arenaType: Arena { mode == .survival ? currentLevel.arenaType : manualArena }
+    @Published var noteArena: Arena = .octagon {
+        didSet { UserDefaults.standard.set(noteArena.rawValue, forKey: "noteArena") }
+    }
+    @Published var litNotes = 0
+    @Published var noteSettings = NoteSettings() {
+        didSet {
+            let d = UserDefaults.standard
+            d.set(noteSettings.count, forKey: "noteCount")
+            d.set(noteSettings.sizePercent, forKey: "noteCrusherSize")
+            d.set(noteSettings.speedPercent, forKey: "noteCrusherSpeed")
+        }
+    }
+    var noteCount: Int { noteSettings.count }
+    static let noteBallLimit = 32
+    static let noteRange = 1...64
+    var arenaType: Arena {
+        if mode == .notes { return noteArena }
+        return mode == .survival ? currentLevel.arenaType : manualArena
+    }
     @Published private(set) var survivalLevel = 1
     let survivalLevels = SurvivalLevel.levels
     private var currentLevel: SurvivalLevel { survivalLevels[survivalLevel - 1] }
     var survivalTarget: TimeInterval { currentLevel.seconds }
     var arenaConfiguration: GameConfiguration {
-        mode == .survival ? currentLevel.arena : configuration
+        if mode == .notes { return .defaults }
+        return mode == .survival ? currentLevel.arena : configuration
     }
     var arenaObstacles: [ArenaObstacle] {
         mode == .survival ? currentLevel.obstacles : []
@@ -87,6 +123,17 @@ final class GameModel: ObservableObject {
         history = []
         sound = d.object(forKey: "sound") as? Bool ?? true
         haptics = d.object(forKey: "haptics") as? Bool ?? true
+        if let saved = Arena(rawValue: d.string(forKey: "noteArena") ?? ""), Arena.noteArenas.contains(saved) {
+            noteArena = saved
+        }
+        var notes = NoteSettings()
+        let count = d.integer(forKey: "noteCount")
+        let size = d.double(forKey: "noteCrusherSize")
+        let speed = d.double(forKey: "noteCrusherSpeed")
+        if Self.noteRange.contains(count) { notes.count = count }
+        if NoteSettings.sizeRange.contains(size) { notes.sizePercent = size }
+        if NoteSettings.speedRange.contains(speed) { notes.speedPercent = speed }
+        noteSettings = notes
         loadRecords()
     }
     func advanceSurvivalLevel() {

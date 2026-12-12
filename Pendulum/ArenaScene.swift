@@ -9,6 +9,9 @@ typealias C = GameConfiguration
 final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private weak var model: GameModel?
     private var config: GameConfiguration
+    private var crusher: NoteCrusher?
+    private var beforePhysics: [Int: CGPoint] = [:]
+    private var border: NoteBorder?
     private let arenaLayer = SKNode()
     private let arenaType: GameModel.Arena
     private let obstacles: [ArenaObstacle]
@@ -87,14 +90,23 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         // Load in parallel with scene attachment, even when playback is muted.
         preparation.enter()
         SKTexture.preload(Self.ballTextures) { [preparation] in preparation.leave() }
-        for sound in [crushAudio, hammerAudio, whooshAudio] {
-            sound.prepare(in: preparation)
+        if let model, model.mode == .notes {
+            crusher = NoteCrusher(center: C.center, scale: CGFloat(model.noteSettings.sizePercent / 100))
+            updateNoteSpeed(model.noteSettings.speedPercent)
+            crushAudio.prepare(in: preparation)
+            border = NoteBorder(arena: arenaType, box: square, count: model.noteCount, group: preparation)
+        } else {
+            for sound in [crushAudio, hammerAudio, whooshAudio] { sound.prepare(in: preparation) }
         }
         view.preferredFramesPerSecond = 60
         physicsWorld.gravity = CGVector(dx: 0, dy: config.effectiveGravity)
         physicsWorld.contactDelegate = self
         addChild(arenaLayer)
-        if arenaType == .piston { setupPistonArena() } else { setupArena() }
+        if let border, let crusher {
+            arenaLayer.addChild(border.node)
+            arenaLayer.addChild(crusher.node)
+        }
+        else if arenaType == .piston { setupPistonArena() } else { setupArena() }
         setupObstacles()
         particleLayer.zPosition = 5
         addChild(particleLayer)
@@ -113,7 +125,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private func finishPreparing() {
         guard view != nil, let model, model.arenaType == arenaType,
               model.arenaConfiguration == config, model.arenaObstacles == obstacles else { return }
-        guard crushAudio.isPrepared, hammerAudio.isPrepared, whooshAudio.isPrepared else {
+        guard crushAudio.isPrepared, border?.ready ?? (hammerAudio.isPrepared && whooshAudio.isPrepared) else {
             model.audioPreparationFailed = true
             return
         }
@@ -279,6 +291,30 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         addChild(ball)
         balls[id] = ball
     }
+    func updateNoteSpeed(_ percent: Double) {
+        crusher?.speed = 1.25 * CGFloat(percent / 100)
+    }
+
+    private func splitNoteBall(at point: CGPoint) {
+        guard let crusher else { return }
+        let inner = max(112, crusher.outerRadius + config.ballRadius + 5)
+        let outer = max(148, inner + 2 * config.ballRadius + 4)
+        // Two rings outside the arms leave room to eject even during simultaneous crushes.
+        let axis = atan2(point.y - C.center.y, point.x - C.center.x)
+        for direction in [axis, axis + .pi] where balls.count < GameModel.noteBallLimit {
+            for slot in 0..<80 {
+                let angle = direction + CGFloat(slot % 40) * .pi / 20
+                let distance = slot < 40 ? inner : outer
+                let origin = CGPoint(x: C.center.x + distance * cos(angle),
+                                     y: C.center.y + distance * sin(angle))
+                guard balls.values.allSatisfy({ hypot($0.position.x - origin.x, $0.position.y - origin.y) > 2 * config.ballRadius }) else { continue }
+                let launch = angle + CGFloat.random(in: -0.7...0.7)
+                spawn(at: origin, velocity: CGVector(dx: cos(launch), dy: sin(launch)))
+                break
+            }
+        }
+    }
+
     private func spawnFromPistonCorners() {
         let inwardDirections: [CGVector] = [
             CGVector(dx: 1, dy: 1),
@@ -360,6 +396,13 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         return CGPoint(x: point.x, y: point.y + (point.y < C.center.y ? -gap : gap))
     }
     private func valid(_ p: CGPoint) -> Bool {
+        if border != nil {
+            let inset = config.ballRadius + 1
+            let bounds = square.insetBy(dx: inset, dy: inset)
+            guard crusher?.allows(p, ballRadius: config.ballRadius) == true,
+                  path(arenaType.noteVertices(in: bounds)).contains(p) else { return false }
+            return balls.values.allSatisfy { hypot(p.x - $0.position.x, p.y - $0.position.y) > 2 * config.ballRadius }
+        }
         guard !obstaclePlacementMasks.contains(where: { $0.contains(p) }) else { return false }
         if arenaType == .piston {
             let radius = config.ballRadius
@@ -377,7 +420,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         return true
     }
     private var canPlaceBall: Bool {
-        active && resourcesReady && model?.phase == .ready && model?.mode != .lastBallStanding
+        active && resourcesReady && model?.mode != .lastBallStanding && model?.phase == .ready
     }
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard canPlaceBall, launchTouch == nil, let touch = touches.first else { return }
@@ -400,7 +443,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let point = isDrag ? origin : touch.location(in: self)
         guard canPlaceBall, valid(point) else { return }
         let gain = isDrag ? min(3, 210 / distance) : 0
-        let velocity = isDrag ? CGVector(dx: pull.dx * gain, dy: pull.dy * gain) : config.initialVelocity
+        // A diagonal tap from the center would bounce between two parallel faces forever.
+        let tapVelocity = border == nil ? config.initialVelocity : CGVector(dx: 3, dy: 7)
+        let velocity = isDrag ? CGVector(dx: pull.dx * gain, dy: pull.dy * gain) : tapVelocity
         spawn(at: point, velocity: velocity)
         beginRun()
     }
@@ -594,7 +639,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         model?.phase = .finished
         updatePlayback()
     }
-    private func finishSurvival(at time: TimeInterval) {
+    private func finishTimedRun(at time: TimeInterval) {
         elapsed = time
         accumulatedActiveTime = time
         activeRunStart = nil
@@ -620,6 +665,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     func reset() {
         clearLaunchGuide()
         for b in children where b.name?.hasPrefix("ball") == true { b.removeFromParent() }; balls.removeAll(); pending.removeAll(); nextID=0; elapsed=0; clock=0; lastTime=nil; firstCrush=nil; lastPublish=0; lastFeedback = -10; bladeAngle=0; blade.zRotation=0
+        border?.reset()
+        crusher?.rotate()
+        model?.litNotes = 0
         closingSide = 0
         pistonCanCrush = false
         if arenaType == .piston { positionPiston(face: raisedFace) }
@@ -759,12 +807,31 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         #endif
         let running = model?.phase == .running
         let old = bladeAngle
-        if arenaType == .piston {
+        if let crusher, running {
+            // Limit tip travel to about two points per collision check.
+            let steps = max(1, Int(ceil(CGFloat(dt) * crusher.speed * crusher.outerRadius / 2)))
+            for _ in 0..<steps {
+                crusher.advance(CGFloat(dt) / CGFloat(steps))
+                for (id, ball) in balls {
+                    guard let body = ball.physicsBody else { continue }
+                    var position = ball.position
+                    var velocity = body.velocity
+                    if crusher.resolve(position: &position, velocity: &velocity, ballRadius: config.ballRadius) {
+                        pending.insert(id)
+                        ball.physicsBody = nil
+                    } else if position != ball.position || velocity != body.velocity {
+                        ball.position = position
+                        body.velocity = constantSpeedVelocity(velocity)
+                    }
+                }
+            }
+            beforePhysics = balls.mapValues { $0.position }
+        } else if arenaType == .piston {
             if running {
                 clock += dt
                 advancePiston()
             }
-        } else {
+        } else if arenaType == .round {
             clock += dt
             bladeAngle = hammerAngle(at: clock)
             playWhooshBeforeImpact()
@@ -787,7 +854,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         guard running else { return }
         elapsed = runTime()
         if let model, model.mode == .survival, elapsed >= model.survivalTarget {
-            finishSurvival(at: model.survivalTarget)
+            finishTimedRun(at: model.survivalTarget)
             return
         }
         // Preparation expires quickly; refresh only before the first impact, not per frame.
@@ -838,6 +905,12 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
     func didBegin(_ contact: SKPhysicsContact) {
         guard model?.phase == .running else { return }
+        if let border, let model {
+            if contact.bodyA.node === border.node || contact.bodyB.node === border.node {
+                border.hit(contact.contactPoint, model: model)
+            }
+            return
+        }
         let node = contact.bodyA.categoryBitMask == PhysicsCategory.ball ? contact.bodyA.node : contact.bodyB.categoryBitMask == PhysicsCategory.ball ? contact.bodyB.node : nil
         if let n=node, let name=n.name, let id=Int(name.dropFirst(4)), pinched(n.position) { pending.insert(id) }
     }
@@ -917,6 +990,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
     override func didSimulatePhysics() {
         guard model?.phase == .running else { pending.removeAll(); return }
+        if let model, model.mode == .notes, model.litNotes == model.noteCount {
+            pending.removeAll()
+            finishTimedRun(at: runTime())
+            return
+        }
         let mode = model?.mode
         let paddleAngle = config.swingAngle + config.bladeHalfAngle
         let paddleX = cos(paddleAngle)
@@ -927,11 +1005,20 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let targetSpeedSquared = config.zeroGravityLaunchSpeed * config.zeroGravityLaunchSpeed
         for (id, ball) in balls where !pending.contains(id) {
             guard let body = ball.physicsBody else { continue }
-            if pinched(ball.position) {
+            if let crusher, let start = beforePhysics[id] {
+                var position = ball.position
+                var velocity = body.velocity
+                if crusher.sweep(from: start, position: &position, velocity: &velocity, ballRadius: config.ballRadius) {
+                    pending.insert(id)
+                    continue
+                }
+                if position != ball.position { ball.position = position }
+                if velocity != body.velocity { body.velocity = velocity }
+            } else if pinched(ball.position) {
                 pending.insert(id)
                 continue
             }
-            contain(ball, body: body, paddleX: paddleX, paddleY: paddleY)
+            if border == nil { contain(ball, body: body, paddleX: paddleX, paddleY: paddleY) }
             // Collisions can transfer speed between bodies even without gravity.
             let velocity = body.velocity
             let speedSquared = velocity.dx * velocity.dx + velocity.dy * velocity.dy
@@ -950,7 +1037,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         guard !ids.isEmpty else { return }
         elapsed = runTime()
         if let model, mode == .survival, elapsed >= model.survivalTarget {
-            finishSurvival(at: model.survivalTarget)
+            finishTimedRun(at: model.survivalTarget)
             return
         }
         #if DEBUG
@@ -971,7 +1058,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             n.physicsBody=nil; n.zPosition=4
             n.run(squishAction)
             if firstCrush==nil { firstCrush=elapsed }
-            if mode == .arenaFill {
+            if mode == .notes {
+                splitNoteBall(at: n.position)
+            } else if mode == .arenaFill {
                 if arenaType == .piston {
                     spawnFromPistonCorners()
                 } else {
@@ -992,7 +1081,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         if crushCount > 0, model?.sound == true { crushAudio.play(count: crushCount) }
         if !ids.isEmpty { model?.balls=balls.count }
         if mode == .survival, balls.isEmpty {
-            finishSurvival(at: elapsed)
+            finishTimedRun(at: elapsed)
         } else if pickedBallWasCrushed {
             model?.showingSurvivorLoss = true
             pauseRun()
@@ -1074,6 +1163,29 @@ private final class GameSoundPlayer {
                 mix[start + frame] += gain * (source[index] + fraction * (next - source[index]))
             }
         }
+        return waveData(mix, sampleRate: sampleRate)
+    }
+
+    func prepareNote(index: Int, in group: DispatchGroup) {
+        queue.async(group: group) { [weak self] in
+            guard let self else { return }
+            let rate = 44100
+            let frequency = 220 * pow(2.0, Double(index) / 12)
+            var samples = [Float]()
+            for frame in 0..<(rate / 2) {
+                let t = Double(frame) / Double(rate)
+                let phase = 2 * Double.pi * frequency * t
+                let envelope = min(1, t * 200) * exp(-12 * t)
+                samples.append(Float(envelope * (sin(phase) + 0.2 * sin(2 * phase))))
+            }
+            let data = self.waveData(samples, sampleRate: rate)
+            guard let player = try? AVAudioPlayer(data: data), player.prepareToPlay() else { return }
+            player.volume = self.volume
+            self.players = [player]
+        }
+    }
+
+    private func waveData(_ mix: [Float], sampleRate: Int) -> Data {
         let peak = mix.reduce(Float(1)) { max($0, abs($1)) }
         let byteCount = UInt32(mix.count * 2)
         var data = Data("RIFF".utf8)
@@ -1111,5 +1223,275 @@ private final class GameSoundPlayer {
             player.currentTime = startTime
             if player.play() { playingIndex = index }
         }
+    }
+}
+
+extension GameModel.Arena {
+    func noteVertices(in box: CGRect) -> [CGPoint] {
+        let sides: Int
+        switch self {
+        case .square: sides = 4
+        case .octagon: sides = 8
+        case .circle: sides = 128 // Keep chord error below 0.06 scene points.
+        case .round, .piston: preconditionFailure("Expected a Note Hunt arena")
+        }
+        let halfAngle = CGFloat.pi / CGFloat(sides)
+        let radius = box.width / (2 * cos(halfAngle))
+        return (0..<sides).map { i in
+            let angle = CGFloat(2 * i - 1) * halfAngle
+            return CGPoint(x: box.midX + radius * sin(angle), y: box.midY + radius * cos(angle))
+        }
+    }
+}
+
+// Each edge occupies one unit along the perimeter.
+private final class NoteBorder {
+    let node = SKNode()
+    let vertices: [CGPoint]
+    let count: Int
+    private var strips: [SKShapeNode] = []
+    private var labels: [SKLabelNode] = []
+    private var tones: [GameSoundPlayer] = []
+    private var lit = Set<Int>()
+    var ready: Bool { tones.allSatisfy { $0.isPrepared } }
+
+    init(arena: GameModel.Arena, box: CGRect, count: Int, group: DispatchGroup) {
+        self.count = count
+        vertices = arena.noteVertices(in: box)
+        let outline = CGMutablePath()
+        outline.addLines(between: vertices)
+        outline.closeSubpath()
+        let wall = SKPhysicsBody(edgeLoopFrom: outline)
+        wall.categoryBitMask = PhysicsCategory.wall
+        wall.contactTestBitMask = PhysicsCategory.ball
+        wall.friction = 0
+        wall.restitution = 1
+        node.physicsBody = wall
+        let span = CGFloat(vertices.count) / CGFloat(count)
+        let gap = 2 / hypot(vertices[1].x - vertices[0].x, vertices[1].y - vertices[0].y)
+        for i in 0..<count {
+            let start = CGFloat(i) * span
+            let end = start + span
+            let path = CGMutablePath()
+            path.move(to: point(start + gap))
+            for corner in 1..<vertices.count where CGFloat(corner) > start + gap && CGFloat(corner) < end - gap {
+                path.addLine(to: vertices[corner])
+            }
+            path.addLine(to: point(end - gap))
+            let strip = SKShapeNode(path: path)
+            strip.lineWidth = 7
+            node.addChild(strip)
+            strips.append(strip)
+
+            let label = SKLabelNode(text: "♪")
+            label.fontName = "HelveticaNeue-Bold"
+            label.fontSize = count > 48 ? 13 : 17
+            label.verticalAlignmentMode = .center
+            let p = point(start + span / 2)
+            label.position = CGPoint(x: box.midX + (p.x - box.midX) * 0.91,
+                                     y: box.midY + (p.y - box.midY) * 0.91)
+            node.addChild(label)
+            labels.append(label)
+            let tone = GameSoundPlayer(resource: "note", volume: 0.4)
+            // Separate players let pads with the same pitch ring simultaneously.
+            tone.prepareNote(index: i % 16, in: group)
+            tones.append(tone)
+        }
+        reset()
+    }
+
+    private func point(_ position: CGFloat) -> CGPoint {
+        let side = Int(position)
+        let a = vertices[side % vertices.count], b = vertices[(side + 1) % vertices.count]
+        let t = position - CGFloat(side)
+        return CGPoint(x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y))
+    }
+
+    func reset() {
+        lit.removeAll()
+        for i in strips.indices {
+            strips[i].strokeColor = UIColor(white: 0.33, alpha: 1)
+            strips[i].glowWidth = 0
+            labels[i].fontColor = .lightGray
+        }
+    }
+
+    func hit(_ p: CGPoint, model: GameModel) {
+        var nearest = CGFloat.infinity
+        var position: CGFloat = 0
+        for i in vertices.indices {
+            let a = vertices[i], b = vertices[(i + 1) % vertices.count]
+            let dx = b.x - a.x, dy = b.y - a.y
+            let projection = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)
+            let t = min(1, max(0, projection))
+            let distance = hypot(p.x - a.x - t * dx, p.y - a.y - t * dy)
+            if distance < nearest {
+                nearest = distance
+                position = CGFloat(i) + t
+            }
+        }
+        let index = Int(position * CGFloat(count) / CGFloat(vertices.count)) % count
+        guard lit.insert(index).inserted else { return }
+        let color = UIColor(hue: CGFloat(index) / CGFloat(count), saturation: 0.72, brightness: 1, alpha: 1)
+        strips[index].strokeColor = color
+        strips[index].glowWidth = 4
+        labels[index].fontColor = color
+        model.litNotes = lit.count
+        if model.sound { tones[index].play() }
+    }
+}
+
+// Two mirrored S curves rotate around the same pin. The collision segments
+// use the same centerline as the luminous strokes, including their round tips.
+private final class NoteCrusher {
+    let node = SKNode()
+    private let arms = [SKNode(), SKNode()]
+    private let points: [CGPoint]
+    private let radius: CGFloat
+    private let hubRadius: CGFloat
+    let outerRadius: CGFloat
+    var speed: CGFloat = 1.25
+    private var angle: CGFloat = 0
+    private let start = -CGFloat.pi / 3
+
+    init(center: CGPoint, scale: CGFloat = 1) {
+        let arcRadius = 39 * scale
+        radius = 3 * scale
+        hubRadius = 11 * scale
+        outerRadius = 2 * arcRadius + radius
+        var curve = [CGPoint]()
+        for i in -32...32 {
+            let t = CGFloat(i) * .pi / 32
+            let y = arcRadius * (1 - cos(t))
+            curve.append(CGPoint(x: arcRadius * sin(t), y: i < 0 ? -y : y))
+        }
+        points = curve
+        node.position = center
+        let path = CGMutablePath()
+        path.addLines(between: curve)
+        for (i, arm) in arms.enumerated() {
+            arm.xScale = i == 0 ? 1 : -1
+            arm.zPosition = CGFloat(i) * 0.2
+            node.addChild(arm)
+            let rim = SKShapeNode(path: path)
+            rim.lineCap = .round
+            rim.lineWidth = radius * 2
+            rim.strokeColor = UIColor(red: 0.91, green: 0.57, blue: 0.33, alpha: 1)
+            rim.glowWidth = 5 * scale
+            arm.addChild(rim)
+            let core = SKShapeNode(path: path)
+            core.lineWidth = 2.3 * scale
+            core.lineCap = .round
+            core.strokeColor = .white
+            core.zPosition = 0.1
+            arm.addChild(core)
+        }
+        let hub = SKShapeNode(circleOfRadius: hubRadius)
+        hub.fillColor = UIColor(white: 0.12, alpha: 1)
+        hub.strokeColor = .darkGray
+        hub.zPosition = 0.5
+        node.addChild(hub)
+        rotate(to: start)
+    }
+
+    func rotate(to angle: CGFloat? = nil) {
+        self.angle = angle ?? start
+        arms[0].zRotation = self.angle
+        arms[1].zRotation = -self.angle
+    }
+
+    private struct Contact {
+        let gap: CGFloat
+        let nx, ny: CGFloat
+        let speed: CGFloat
+    }
+
+    private func contacts(_ p: CGPoint, ballRadius: CGFloat) -> [Contact] {
+        let x = p.x - node.position.x, y = p.y - node.position.y
+        let distance = hypot(x, y)
+        guard distance < outerRadius + ballRadius else { return [] }
+        // Correcting a penetration can push the ball into the other arm.
+        // Keep that opposing contact even when it is still a full clearance away.
+        let clearance = radius + ballRadius
+        var result = [Contact]()
+        if distance < hubRadius + ballRadius + clearance {
+            result.append(Contact(gap: distance - hubRadius - ballRadius,
+                                  nx: distance > 0 ? x / distance : 1,
+                                  ny: distance > 0 ? y / distance : 0, speed: 0))
+        }
+        let c = cos(angle), s = sin(angle)
+        for sign: CGFloat in [1, -1] {
+            // Undo each arm's rotation and reflection before projecting onto the curve.
+            let u = sign * x * c + y * s
+            let v = -sign * x * s + y * c
+            var best = CGFloat.infinity
+            var dx: CGFloat = 0, dy: CGFloat = 0
+            for i in 1..<points.count {
+                let a = points[i - 1], b = points[i]
+                let ex = b.x - a.x, ey = b.y - a.y
+                let t = min(1, max(0, ((u - a.x) * ex + (v - a.y) * ey) / (ex * ex + ey * ey)))
+                let rx = u - a.x - t * ex, ry = v - a.y - t * ey
+                let squared = rx * rx + ry * ry
+                if squared < best {
+                    best = squared
+                    dx = rx
+                    dy = ry
+                }
+            }
+            let d = sqrt(best)
+            guard d < 2 * clearance else { continue }
+            let nx = d > 0 ? sign * (dx * c - dy * s) / d : sign
+            let ny = d > 0 ? (dx * s + dy * c) / d : 0
+            result.append(Contact(gap: d - radius - ballRadius, nx: nx, ny: ny,
+                                  speed: sign * speed * (x * ny - y * nx)))
+        }
+        return result
+    }
+
+    func allows(_ p: CGPoint, ballRadius: CGFloat) -> Bool {
+        contacts(p, ballRadius: ballRadius).allSatisfy { $0.gap > 1 }
+    }
+
+    func advance(_ dt: CGFloat) {
+        rotate(to: (angle + dt * speed).truncatingRemainder(dividingBy: 2 * .pi))
+    }
+
+    // SpriteKit advances balls after the arms move. Stop at the first impact,
+    // even if a slow frame or another ball pushes the center across a stroke.
+    func sweep(from start: CGPoint, position: inout CGPoint, velocity: inout CGVector, ballRadius: CGFloat) -> Bool {
+        let dx = position.x - start.x, dy = position.y - start.y
+        let steps = max(1, Int(ceil(hypot(dx, dy) / (ballRadius * 0.5))))
+        for step in 1...steps {
+            let t = CGFloat(step) / CGFloat(steps)
+            let sample = CGPoint(x: start.x + dx * t, y: start.y + dy * t)
+            var corrected = sample
+            if resolve(position: &corrected, velocity: &velocity, ballRadius: ballRadius) {
+                position = sample
+                return true
+            }
+            if corrected != sample {
+                position = corrected
+                break
+            }
+        }
+        return false
+    }
+
+    func resolve(position: inout CGPoint, velocity: inout CGVector, ballRadius: CGFloat) -> Bool {
+        let hits = contacts(position, ballRadius: ballRadius)
+        for hit in hits where hit.gap <= 0 {
+            // Only opposing surfaces moving together can crush a ball.
+            for other in hits where hit.nx * other.nx + hit.ny * other.ny < -0.4 {
+                if hit.speed + other.speed > 0 && hit.gap + other.gap <= 0 { return true }
+            }
+            position.x -= hit.gap * hit.nx
+            position.y -= hit.gap * hit.ny
+            let approach = velocity.dx * hit.nx + velocity.dy * hit.ny - hit.speed
+            if approach < 0 {
+                velocity.dx -= 2 * approach * hit.nx
+                velocity.dy -= 2 * approach * hit.ny
+            }
+        }
+        return false
     }
 }
