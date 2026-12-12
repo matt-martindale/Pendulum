@@ -275,7 +275,7 @@ struct ContentView: View {
                         let diameter = 2 * model.arenaConfiguration.arenaRadius * scale
                         let bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
                         let shape = model.arenaType == .round ? AnyShape(Circle())
-                            : AnyShape(Path(model.arenaConfiguration.corners.path(in: bounds, scale: scale)))
+                            : AnyShape(Path(model.arenaConfiguration.pistonOutline(in: bounds, yDown: true)))
                         Button(action: arena.pauseRun) {
                             Color.clear
                                 .frame(width: diameter, height: diameter)
@@ -713,11 +713,11 @@ struct SettingsView: View {
                         Section {
                             control("Corner angle", $draft.corners.angle, 30...65, step: 1, unit: "°")
                                 .disabled(draft.corners.reach == 0)
-                            control("Corner reach", $draft.corners.reach, 0...36, step: 1, unit: "pt")
+                            control("Corner reach", $draft.corners.reach, 0...60, step: 1, unit: "pt")
                         } header: {
                             Text("Corner bumpers")
                         } footer: {
-                            Text("All four corners share the same angle and reach. Reach is measured along the top and bottom walls. Set it to zero for square corners.")
+                            Text("All four corners share the same angle and reach. Reach is measured along the top and bottom walls. Set it to zero to remove the corner bumpers.")
                         }
                     }
                     if model.mode == .arenaFill {

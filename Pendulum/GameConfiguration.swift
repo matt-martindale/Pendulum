@@ -19,21 +19,40 @@ struct GameConfiguration: Codable, Equatable {
         var reach: CGFloat = 28
         var radians: CGFloat { angle * .pi / 180 }
         var height: CGFloat { reach * tan(radians) }
-
-        func path(in rect: CGRect, scale: CGFloat = 1) -> CGPath {
-            guard reach > 0 else { return CGPath(rect: rect, transform: nil) }
-            let x = reach * scale, y = height * scale
-            let path = CGMutablePath()
-            path.addLines(between: [
-                CGPoint(x: rect.minX + x, y: rect.minY), CGPoint(x: rect.maxX - x, y: rect.minY),
-                CGPoint(x: rect.maxX, y: rect.minY + y), CGPoint(x: rect.maxX, y: rect.maxY - y),
-                CGPoint(x: rect.maxX - x, y: rect.maxY), CGPoint(x: rect.minX + x, y: rect.maxY),
-                CGPoint(x: rect.minX, y: rect.maxY - y), CGPoint(x: rect.minX, y: rect.minY + y)
-            ])
-            path.closeSubpath()
-            return path
-        }
     }
+
+    static let ceilingAngle: CGFloat = 10 * .pi / 180
+    var pistonHalfWidth: CGFloat { arenaRadius * piston.widthPercent / 100 }
+    var ceilingDrop: CGFloat { max(0, arenaRadius - corners.reach - pistonHalfWidth) * tan(Self.ceilingAngle) }
+
+    // SpriteKit measures upward from the floor. SwiftUI measures downward from the ceiling.
+    func pistonOutline(in rect: CGRect, yDown: Bool = false) -> CGPath {
+        let scale = rect.width / (2 * arenaRadius)
+        let x = corners.reach * scale, y = corners.height * scale
+        let drop = ceilingDrop * scale
+        let half = pistonHalfWidth * scale
+        var points = [CGPoint(x: rect.minX + x, y: rect.minY), CGPoint(x: rect.maxX - x, y: rect.minY)]
+        if x > 0 {
+            points.append(CGPoint(x: rect.maxX, y: rect.minY + y))
+            points.append(CGPoint(x: rect.maxX, y: rect.maxY - y))
+        }
+        points.append(CGPoint(x: rect.maxX - x, y: rect.maxY))
+        if drop > 0 {
+            points.append(CGPoint(x: rect.midX + half, y: rect.maxY - drop))
+            points.append(CGPoint(x: rect.midX - half, y: rect.maxY - drop))
+        }
+        points.append(CGPoint(x: rect.minX + x, y: rect.maxY))
+        if x > 0 {
+            points.append(CGPoint(x: rect.minX, y: rect.maxY - y))
+            points.append(CGPoint(x: rect.minX, y: rect.minY + y))
+        }
+        let path = CGMutablePath()
+        let transform = yDown ? CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: 2 * rect.midY) : .identity
+        path.addLines(between: points, transform: transform)
+        path.closeSubpath()
+        return path
+    }
+
     var corners = Corners()
     var piston = Piston(swingDuration: 1.5)
     var arenaRadius: CGFloat = 184
