@@ -31,6 +31,7 @@ final class GameModel: ObservableObject {
     var hasRunInProgress: Bool { phase == .running || phase == .paused }
     @Published private(set) var configuration: GameConfiguration
     @Published var resourcesReady = false
+    @Published var audioPreparationFailed = false
     @Published var phase: Phase = .ready
     @Published var mode: Mode = .survival
     @Published private(set) var arenaType: Arena = .round

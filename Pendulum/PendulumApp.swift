@@ -148,6 +148,25 @@ struct ContentView: View {
                 }
             }
         }
+        .allowsHitTesting(model.resourcesReady)
+        .accessibilityHidden(!model.resourcesReady)
+        .overlay {
+            if !model.resourcesReady {
+                ZStack {
+                    Color(uiColor: C.background).ignoresSafeArea()
+                    VStack(spacing: 20) {
+                        Text("P E N D U L U M").font(.headline).foregroundStyle(.white)
+                        if model.audioPreparationFailed {
+                            Text("Couldn’t prepare game audio.")
+                            Button("Try Again", action: rebuildArena).buttonStyle(.bordered)
+                        } else {
+                            ProgressView("Preparing arena…").tint(.white)
+                        }
+                    }
+                    .foregroundStyle(.secondary)
+                }
+            }
+        }
     }
     private var arenaView: some View {
         GeometryReader { geometry in
@@ -177,17 +196,8 @@ struct ContentView: View {
         }
         .frame(maxWidth: 600, maxHeight: .infinity)
         .background(Color(uiColor: C.background))
-        .overlay {
-            if !model.resourcesReady {
-                ZStack {
-                    Color(uiColor: C.background)
-                    ProgressView("Preparing arena…").tint(.white)
-                }
-            }
-        }
     }
     private var gameHint: String {
-        guard model.resourcesReady else { return "Loading physics resources" }
         switch model.phase {
         case .ready: return model.mode == .lastBallStanding ? "Pick the last ball standing" : "Tap to place a ball, or pull back to aim"
         case .running: return "Tap the arena to pause"
@@ -224,6 +234,7 @@ struct ContentView: View {
     }
     private func rebuildArena() {
         model.resourcesReady = false
+        model.audioPreparationFailed = false
         arena = ArenaScene(model: model)
         arena.setActive(arenaActive)
     }
@@ -553,7 +564,7 @@ struct SettingsView: View {
                 }
                 if model.mode != .survival {
                     Section("Ball physics") {
-                        control("Ball radius", $draft.ballRadius, 3...7, step: 0.5, unit: "pt")
+                        control("Ball size", $draft.ballRadius, 3...10, step: 0.5, unit: "")
                         Toggle("Gravity", isOn: $draft.gravityEnabled)
                         if draft.gravityEnabled {
                             control("Gravity strength", Binding(get: { -draft.gravity }, set: { draft.gravity = -$0 }), 2...20, step: 0.2, unit: "")

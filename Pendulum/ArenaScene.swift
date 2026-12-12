@@ -52,10 +52,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private var lastPublish: Double = 0
     private var lastFeedback: Double = -10
     private var preparedBall: SKSpriteNode?
-    private var textureWarmup: SKNode?
-    private var warmupFrameStarted = false
-    private static var texturesRendered = false
     private static let ballTextures = C.survivorPalette.map { makeBallTexture(color: $0) }
+    private let preparation = DispatchGroup()
+    private var firstFrameComplete = false
     private let crushAudio = GameSoundPlayer(resource: "pop", volume: 0.22, maximumPops: 10)
     private let hammerAudio = GameSoundPlayer(resource: "soft-hammer-thud", volume: 0.30)
     private let whooshAudio = GameSoundPlayer(resource: "whoosh", volume: 0.22)
@@ -67,7 +66,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private var previousPinchBladeNormal = CGVector.zero
     private var pinchGapIsNarrow = false
     private var pending: Set<Int> = []
-    private let feedback = UIImpactFeedbackGenerator(style: .soft)
+    private lazy var feedback = UIImpactFeedbackGenerator(style: .soft)
     private var configured = false
     private var active = true
     init(model: GameModel) {
@@ -78,6 +77,12 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         super.init(size: C.sceneSize)
         scaleMode = .aspectFit
         backgroundColor = C.background
+        // Load in parallel with scene attachment, even when playback is muted.
+        preparation.enter()
+        SKTexture.preload(Self.ballTextures) { [preparation] in preparation.leave() }
+        for sound in [crushAudio, hammerAudio, whooshAudio] {
+            sound.prepare(in: preparation)
+        }
     }
     required init?(coder: NSCoder) { fatalError("Use init(model:)") }
     override func didMove(to view: SKView) {
@@ -94,47 +99,24 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         launchGuide.lineWidth = 2
         launchGuide.isHidden = true
         addChild(launchGuide)
-        crushAudio.prepare()
-        hammerAudio.prepare()
-        whooshAudio.prepare()
         preparedBall = makeBall(texture: Self.ballTextures[0])
-
-        if Self.texturesRendered {
-            DispatchQueue.main.async { [weak self] in self?.finishPreparing() }
-        } else {
-            // Generated textures are already in memory but need a rendered frame.
-            // The loading overlay covers this row of sprites.
-            let warmup = SKNode()
-            warmup.position = C.center
-            warmup.zPosition = 10
-            for (index, texture) in Self.ballTextures.enumerated() {
-                let sprite = SKSpriteNode(texture: texture, size: CGSize(width: 24, height: 24))
-                sprite.position.x = CGFloat(index) * 24
-                warmup.addChild(sprite)
-            }
-            addChild(warmup)
-            textureWarmup = warmup
-        }
     }
     override func didFinishUpdate() {
-        guard let warmup = textureWarmup else { return }
-        guard warmupFrameStarted else {
-            warmupFrameStarted = true
-            return
-        }
-        textureWarmup = nil
-        warmup.removeFromParent()
-        DispatchQueue.main.async { [weak self] in
-            Self.texturesRendered = true
-            self?.finishPreparing()
-        }
+        // SpriteKit has now stepped the configured physics world at least once.
+        guard !firstFrameComplete else { return }
+        firstFrameComplete = true
+        preparation.notify(queue: .main) { [weak self] in self?.finishPreparing() }
     }
     private func finishPreparing() {
-        guard view != nil, model?.arenaType == arenaType,
-              model?.arenaConfiguration == config, model?.arenaObstacles == obstacles else { return }
+        guard view != nil, let model, model.arenaType == arenaType,
+              model.arenaConfiguration == config, model.arenaObstacles == obstacles else { return }
+        guard crushAudio.isPrepared, hammerAudio.isPrepared, whooshAudio.isPrepared else {
+            model.audioPreparationFailed = true
+            return
+        }
         prepareHaptics()
         resourcesReady = true
-        model?.resourcesReady = true
+        model.resourcesReady = true
     }
     private func prepareHaptics() {
         guard model?.haptics == true else { return }
@@ -742,7 +724,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
     }
     override func update(_ currentTime:TimeInterval) {
-        guard active else { lastTime=nil; return }
+        guard active, resourcesReady else { lastTime=nil; return }
         let frameGap = max(currentTime-(lastTime ?? currentTime),0)
         let dt = min(frameGap, 0.05); lastTime=currentTime
         #if DEBUG
@@ -1021,12 +1003,15 @@ private final class GameSoundPlayer {
         self.maximumPops = maximumPops
     }
 
-    func prepare() {
-        queue.async { [weak self] in
-            guard let self, let url = Bundle.main.url(forResource: self.resource, withExtension: "wav"),
+    // Only read after the preparation group completes. Playback never changes the array.
+    var isPrepared: Bool { players.count == maximumPops }
+
+    func prepare(in group: DispatchGroup) {
+        queue.async(group: group) { [weak self] in
+            guard let self, self.players.isEmpty, let url = Bundle.main.url(forResource: self.resource, withExtension: "wav"),
                   let singlePop = try? AVAudioPlayer(contentsOf: url) else { return }
             singlePop.volume = self.volume
-            singlePop.prepareToPlay()
+            guard singlePop.prepareToPlay() else { return }
             self.players = [singlePop]
             guard self.maximumPops > 1,
                   let file = try? AVAudioFile(forReading: url),
@@ -1040,7 +1025,7 @@ private final class GameSoundPlayer {
                 let data = self.mixedPops(source, sampleRate: rate, count: count)
                 guard let player = try? AVAudioPlayer(data: data) else { break }
                 player.volume = self.volume
-                player.prepareToPlay()
+                guard player.prepareToPlay() else { return }
                 self.players.append(player)
             }
         }
