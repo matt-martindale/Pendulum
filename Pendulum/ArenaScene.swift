@@ -659,12 +659,14 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private func sweepPiston(from oldFace: CGFloat, to face: CGFloat) {
         let radius = config.ballRadius
         let floor = square.minY
-        let ceiling = square.maxY
+        let top = face + pistonThickness
+        let headroom = square.maxY - top
+        let riseSpeed = (square.height - pistonThickness) / config.piston.returnTime
         for (id, ball) in balls {
             let offset = ball.position.x - C.center.x
-            guard abs(offset) <= pistonHalfWidth, let body = ball.physicsBody else { continue }
+            guard let body = ball.physicsBody else { continue }
             let y = ball.position.y
-            if face < oldFace, y <= oldFace, y + radius >= face {
+            if face < oldFace, abs(offset) <= pistonHalfWidth, y <= oldFace, y + radius >= face {
                 if face - floor <= 2 * radius {
                     pending.insert(id)
                     ball.physicsBody = nil
@@ -672,17 +674,24 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                     ball.position.y = face - radius
                     body.velocity.dy = min(body.velocity.dy, -140)
                 }
-            } else if face > oldFace, y >= oldFace + pistonThickness - radius,
-                      y - radius <= face + pistonThickness {
-                let top = face + pistonThickness
-                if ceiling - top <= 2 * radius {
-                    let side: CGFloat = offset < 0 ? -1 : 1
-                    ball.position.x = C.center.x + side * (pistonHalfWidth + radius + 1)
-                    body.velocity.dx = side * max(abs(body.velocity.dx), 90)
-                } else {
+            } else if face > oldFace, abs(offset) < pistonHalfWidth + radius,
+                      y >= oldFace + pistonThickness - radius, y <= top + 2 * radius {
+                // Deflect riders toward the nearest edge before the ceiling closes in.
+                let side: CGFloat = offset == 0 ? (id.isMultiple(of: 2) ? -1 : 1) : (offset < 0 ? -1 : 1)
+                let clearance = pistonHalfWidth + radius + 1
+                let travel = clearance - abs(offset)
+                let push = min(260, max(90, riseSpeed * travel / max(headroom - 2 * radius, radius)))
+                var velocity = body.velocity
+                velocity.dx = side * max(abs(velocity.dx), push)
+                if headroom <= 2 * radius {
+                    // A crowded or slow-moving ball may still need a clear exit.
+                    ball.position.x = C.center.x + side * clearance
+                    velocity.dy = min(velocity.dy, 0)
+                } else if y < top + radius {
                     ball.position.y = top + radius
-                    body.velocity.dy = max(body.velocity.dy, 90)
+                    velocity.dy = max(velocity.dy, 0)
                 }
+                body.velocity = config.gravityEnabled ? velocity : constantSpeedVelocity(velocity)
             }
         }
     }
