@@ -727,7 +727,7 @@ struct ContentView: View {
                 Text("Game paused").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Button("Resume", action: arena.resumeRun)
                     .buttonStyle(PopupButtonStyle(border: .clear))
-                Button("End Game and Reset", role: .destructive, action: arena.reset)
+                Button("End Game", role: .destructive, action: arena.reset)
                     .buttonStyle(PopupButtonStyle(border: .red))
             }
             .padding(28).frame(maxWidth: 340)

@@ -12,7 +12,7 @@ final class SurvivalLevel {
     // Each trial ran until a crush or 59 seconds. Rates use the target time below.
     static let levels: [SurvivalLevel] = [
         // Level 1 · 94% survived
-        .vibeball(seconds: 8, swingDuration: 2.5, swingAngleDegrees: 49,
+        .pendulum(seconds: 8, swingDuration: 2.5, swingAngleDegrees: 49,
             ballSize: 9, ballSpeed: 160, restitution: 0.82,
             arenaRadius: 180, hubRadius: 30, bladeHalfAngleDegrees: 9, bladeLength: 104),
 
@@ -27,7 +27,7 @@ final class SurvivalLevel {
             arenaRadius: 166),
 
         // Level 4 · 72% survived
-        .vibeball(seconds: 12, swingDuration: 2.1, swingAngleDegrees: 37,
+        .pendulum(seconds: 12, swingDuration: 2.1, swingAngleDegrees: 37,
             ballSize: 9, ballSpeed: 90, restitution: 0.65,
             arenaRadius: 180, hubRadius: 18, bladeHalfAngleDegrees: 12, bladeLength: 112, obstacles: funnel),
 
@@ -42,7 +42,7 @@ final class SurvivalLevel {
             arenaRadius: 180, obstacles: rails),
 
         // Level 7 · 61% survived
-        .vibeball(seconds: 10, swingDuration: 1.4, swingAngleDegrees: 48,
+        .pendulum(seconds: 10, swingDuration: 1.4, swingAngleDegrees: 48,
             ballSize: 4, ballSpeed: 210, restitution: 1,
             arenaRadius: 180, hubRadius: 30, bladeHalfAngleDegrees: 14, bladeLength: 156),
 
@@ -57,7 +57,7 @@ final class SurvivalLevel {
             arenaRadius: 190, obstacles: gate),
 
         // Level 10 · 57% survived
-        .vibeball(seconds: 9, swingDuration: 1.05, swingAngleDegrees: 31,
+        .pendulum(seconds: 9, swingDuration: 1.05, swingAngleDegrees: 31,
             ballSize: 5, gravity: -18, restitution: 0.72,
             arenaRadius: 180, hubRadius: 30, bladeHalfAngleDegrees: 18, bladeLength: 162, obstacles: funnel),
 
@@ -72,7 +72,7 @@ final class SurvivalLevel {
             arenaRadius: 166, obstacles: rails),
 
         // Level 13 · 54% survived
-        .vibeball(seconds: 17, swingDuration: 1.65, swingAngleDegrees: 27,
+        .pendulum(seconds: 17, swingDuration: 1.65, swingAngleDegrees: 27,
             ballSize: 6, ballSpeed: 295, restitution: 0.65,
             arenaRadius: 166, hubRadius: 30, bladeHalfAngleDegrees: 17, bladeLength: 128),
 
@@ -82,7 +82,7 @@ final class SurvivalLevel {
             sideLength: 360, headWidth: 45, headThickness: 35, cornerAngle: 30, cornerReach: 24, obstacles: staggered),
 
         // Level 15 · 51% survived
-        .vibeball(seconds: 6, swingDuration: 1.4, swingAngleDegrees: 48,
+        .pendulum(seconds: 6, swingDuration: 1.4, swingAngleDegrees: 48,
             ballSize: 6, gravity: -18, restitution: 0.72,
             arenaRadius: 180, hubRadius: 23, bladeHalfAngleDegrees: 14, bladeLength: 156, obstacles: diamond),
 
@@ -92,7 +92,7 @@ final class SurvivalLevel {
             arenaRadius: 154, obstacles: gate),
 
         // Level 17 · 49% survived
-        .vibeball(seconds: 12, swingDuration: 1.05, swingAngleDegrees: 31,
+        .pendulum(seconds: 12, swingDuration: 1.05, swingAngleDegrees: 31,
             ballSize: 5, gravity: -18, restitution: 1,
             arenaRadius: 166, hubRadius: 23, bladeHalfAngleDegrees: 18, bladeLength: 151),
 
@@ -107,7 +107,7 @@ final class SurvivalLevel {
             arenaRadius: 190, obstacles: rails),
 
         // Level 20 · 44% survived
-        .vibeball(seconds: 18, swingDuration: 1.65, swingAngleDegrees: 27,
+        .pendulum(seconds: 18, swingDuration: 1.65, swingAngleDegrees: 27,
             ballSize: 9, ballSpeed: 65, restitution: 0.82,
             arenaRadius: 166, hubRadius: 30, bladeHalfAngleDegrees: 17, bladeLength: 128, obstacles: funnel),
 
@@ -122,7 +122,7 @@ final class SurvivalLevel {
             arenaRadius: 190),
 
         // Level 23 · 40% survived
-        .vibeball(seconds: 25, swingDuration: 2.1, swingAngleDegrees: 37,
+        .pendulum(seconds: 25, swingDuration: 2.1, swingAngleDegrees: 37,
             ballSize: 4, ballSpeed: 65, restitution: 0.95,
             arenaRadius: 154, hubRadius: 23, bladeHalfAngleDegrees: 12, bladeLength: 112),
 
@@ -137,7 +137,7 @@ final class SurvivalLevel {
             arenaRadius: 166, obstacles: pinwheel),
 
         // Level 26 · 37% survived
-        .vibeball(seconds: 8, swingDuration: 0.85, swingAngleDegrees: 43,
+        .pendulum(seconds: 8, swingDuration: 0.85, swingAngleDegrees: 43,
             ballSize: 6, ballSpeed: 295, restitution: 1,
             arenaRadius: 166, hubRadius: 18, bladeHalfAngleDegrees: 8, bladeLength: 142, obstacles: pegs),
 
@@ -152,7 +152,7 @@ final class SurvivalLevel {
             sideLength: 360, headWidth: 56, headThickness: 22, cornerAngle: 50, cornerReach: 25),
 
         // Level 29 · 34% survived
-        .vibeball(seconds: 7, swingDuration: 1.4, swingAngleDegrees: 48,
+        .pendulum(seconds: 7, swingDuration: 1.4, swingAngleDegrees: 48,
             ballSize: 6, ballSpeed: 90, restitution: 1,
             arenaRadius: 166, hubRadius: 30, bladeHalfAngleDegrees: 14, bladeLength: 151, obstacles: funnel),
 
@@ -172,7 +172,7 @@ final class SurvivalLevel {
             arenaRadius: 180),
 
         // Level 33 · 29% survived
-        .vibeball(seconds: 7, swingDuration: 0.85, swingAngleDegrees: 43,
+        .pendulum(seconds: 7, swingDuration: 0.85, swingAngleDegrees: 43,
             ballSize: 9, ballSpeed: 160, restitution: 0.82,
             arenaRadius: 166, hubRadius: 23, bladeHalfAngleDegrees: 8, bladeLength: 142, obstacles: pegs),
 
@@ -187,7 +187,7 @@ final class SurvivalLevel {
             arenaRadius: 190, obstacles: rails),
 
         // Level 36 · 24% survived
-        .vibeball(seconds: 18, swingDuration: 1.05, swingAngleDegrees: 31,
+        .pendulum(seconds: 18, swingDuration: 1.05, swingAngleDegrees: 31,
             ballSize: 6, gravity: -8, restitution: 1,
             arenaRadius: 154, hubRadius: 18, bladeHalfAngleDegrees: 18, bladeLength: 139, obstacles: funnel),
 
@@ -202,7 +202,7 @@ final class SurvivalLevel {
             arenaRadius: 190),
 
         // Level 39 · 20% survived
-        .vibeball(seconds: 15, swingDuration: 1.4, swingAngleDegrees: 48,
+        .pendulum(seconds: 15, swingDuration: 1.4, swingAngleDegrees: 48,
             ballSize: 9, ballSpeed: 90, restitution: 0.95,
             arenaRadius: 190, hubRadius: 30, bladeHalfAngleDegrees: 14, bladeLength: 156, obstacles: diamond),
 
@@ -217,7 +217,7 @@ final class SurvivalLevel {
             arenaRadius: 166, obstacles: gate),
 
         // Level 42 · 16% survived
-        .vibeball(seconds: 22, swingDuration: 0.85, swingAngleDegrees: 43,
+        .pendulum(seconds: 22, swingDuration: 0.85, swingAngleDegrees: 43,
             ballSize: 5, gravity: -13, restitution: 0.9,
             arenaRadius: 180, hubRadius: 23, bladeHalfAngleDegrees: 8, bladeLength: 142, obstacles: funnel),
 
@@ -232,7 +232,7 @@ final class SurvivalLevel {
             arenaRadius: 180),
 
         // Level 45 · 12% survived
-        .vibeball(seconds: 37, swingDuration: 1.65, swingAngleDegrees: 27,
+        .pendulum(seconds: 37, swingDuration: 1.65, swingAngleDegrees: 27,
             ballSize: 4, ballSpeed: 65, restitution: 1,
             arenaRadius: 166, hubRadius: 18, bladeHalfAngleDegrees: 17, bladeLength: 128, obstacles: pegs),
 
@@ -252,7 +252,7 @@ final class SurvivalLevel {
             arenaRadius: 180),
 
         // Level 49 · 7% survived
-        .vibeball(seconds: 17, swingDuration: 0.85, swingAngleDegrees: 43,
+        .pendulum(seconds: 17, swingDuration: 0.85, swingAngleDegrees: 43,
             ballSize: 10, ballSpeed: 295, restitution: 0.65,
             arenaRadius: 166, hubRadius: 30, bladeHalfAngleDegrees: 8, bladeLength: 142, obstacles: funnel),
 
@@ -358,7 +358,7 @@ final class SurvivalLevel {
         return SurvivalLevel(seconds: seconds, arenaType: .vortex, arena: arena, obstacles: obstacles)
     }
 
-    static func vibeball(
+    static func pendulum(
         seconds: TimeInterval,
         swingDuration: TimeInterval,
         swingAngleDegrees: CGFloat,
