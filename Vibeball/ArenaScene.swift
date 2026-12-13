@@ -825,6 +825,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         activeRunStart = nil
         model?.elapsed = elapsed
         model?.survivingColor = balls.keys.first.flatMap(SurvivorColor.init(rawValue:))
+        if let model, let winner = model.survivingColor, winner == model.survivorPick {
+            model.unlock(.againstAllOdds)
+        }
         model?.phase = .finished
         updatePlayback()
     }
@@ -1288,7 +1291,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                           direction: .pi / 2, count: 7)
             n.physicsBody=nil; n.zPosition=4
             n.run(squishAction)
-            if firstCrush==nil { firstCrush=elapsed }
+            if firstCrush == nil {
+                firstCrush = elapsed
+                model?.unlock(.firstCrush)
+            }
             if mode == .notes || (mode == .arenaFill && arenaType == .vortex) {
                 let limit = mode == .notes ? GameModel.noteBallLimit : config.maximumBalls
                 splitCrusherBall(at: n.position, limit: limit)
@@ -1304,7 +1310,8 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             #endif
         }
         if crushCount > 0, model?.sound == true { crushAudio.play(count: crushCount) }
-        if !ids.isEmpty { model?.balls=balls.count }
+        model?.balls = balls.count
+        if mode == .arenaFill, balls.count >= 400 { model?.unlock(.overload) }
         if mode == .survival, balls.isEmpty {
             finishTimedRun(at: elapsed)
         } else if pickedBallWasCrushed {
@@ -1562,6 +1569,7 @@ private final class NoteBorder {
         strips[index].glowWidth = 4
         labels[index].fontColor = color
         model.litNotes = lit.count
+        if lit.count == 64 { model.unlock(.perfectHarmony) }
         if model.sound { tones[index].play() }
     }
 }

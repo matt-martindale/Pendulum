@@ -29,7 +29,51 @@ struct NoteSettings: Equatable {
     }
 }
 
+enum Achievement: String, CaseIterable {
+    case firstCrush, overload, survivor, againstAllOdds, perfectHarmony, unstoppable
+
+    var details: (title: String, goal: String) {
+        switch self {
+        case .firstCrush: return ("First Crush", "Get your first ball crushed.")
+        case .overload: return ("Overload", "Reach 400 balls in Sandbox.")
+        case .survivor: return ("Survivor", "Beat 10 Survival levels.")
+        case .againstAllOdds: return ("Against All Odds", "Pick the winner in Last Ball Standing.")
+        case .perfectHarmony: return ("Perfect Harmony", "Light all 64 notes in one Soundwave run.")
+        case .unstoppable: return ("Unstoppable", "Beat all 50 Survival levels.")
+        }
+    }
+}
+
 final class GameModel: ObservableObject {
+    @Published private(set) var achievements: Set<Achievement> = []
+
+    func unlock(_ achievement: Achievement) {
+        #if !SURVIVAL_BENCHMARK
+        guard !achievements.contains(achievement) else { return }
+        achievements.insert(achievement)
+        UserDefaults.standard.set(achievements.map { $0.rawValue }, forKey: "achievements")
+        #endif
+    }
+
+    private func checkSurvivalAchievements() {
+        if completedSurvivalLevels >= 10 { unlock(.survivor) }
+        if completedSurvivalLevels >= 50 { unlock(.unstoppable) }
+    }
+
+    private func restoreAchievements(from defaults: UserDefaults) {
+        achievements = Set((defaults.stringArray(forKey: "achievements") ?? []).compactMap(Achievement.init(rawValue:)))
+        checkSurvivalAchievements()
+        guard !defaults.bool(forKey: "importedRunAchievements") else { return }
+        // Sandbox history is stored separately for each arena and configuration.
+        for (key, value) in defaults.dictionaryRepresentation() where key.hasPrefix("history") {
+            guard let data = value as? Data,
+                  let runs = try? JSONDecoder().decode([GameResult].self, from: data) else { continue }
+            if runs.contains(where: { $0.firstCrush != nil }) { unlock(.firstCrush) }
+            if runs.contains(where: { $0.balls >= 400 }) { unlock(.overload) }
+        }
+        defaults.set(true, forKey: "importedRunAchievements")
+    }
+
     enum Arena: String, CaseIterable {
         static let noteArenas: [Arena] = [.octagon, .circle, .square]
         case vortex = "Vortex"
@@ -40,8 +84,8 @@ final class GameModel: ObservableObject {
         case piston = "Piston"
     }
     enum Mode: String, CaseIterable {
-        case survival = "Survival"
         case arenaFill = "Sandbox"
+        case survival = "Survival"
         case lastBallStanding = "Last Ball Standing"
         case notes = "Soundwave"
     }
@@ -52,7 +96,7 @@ final class GameModel: ObservableObject {
     @Published var resourcesReady = false
     @Published var audioPreparationFailed = false
     @Published var phase: Phase = .ready
-    @Published var mode: Mode = .survival
+    @Published var mode: Mode = .arenaFill
     @Published private(set) var manualArena: Arena = .round
     @Published var noteArena: Arena = .octagon {
         didSet { UserDefaults.standard.set(noteArena.rawValue, forKey: "noteArena") }
@@ -108,6 +152,7 @@ final class GameModel: ObservableObject {
     #if SURVIVAL_BENCHMARK
     init(candidate: SurvivalLevel) {
         survivalLevels = [candidate]
+        mode = .survival
         configuration = candidate.arena
         showPlacementHint = false
         sound = false
@@ -143,7 +188,7 @@ final class GameModel: ObservableObject {
         switch savedMode {
         case "Arena Fill": mode = .arenaFill
         case "Note Hunt": mode = .notes
-        default: mode = Mode(rawValue: savedMode) ?? .survival
+        default: mode = Mode(rawValue: savedMode) ?? .arenaFill
         }
         manualArena = selectedArena
         best = 0
@@ -165,6 +210,7 @@ final class GameModel: ObservableObject {
         if !SurvivalLevel.playtestEnabled {
             survivalLevel = min(completedSurvivalLevels + 1, survivalLevels.count)
         }
+        restoreAchievements(from: d)
         noteSettings = notes
         loadRecords()
     }
@@ -180,6 +226,7 @@ final class GameModel: ObservableObject {
         guard !SurvivalLevel.playtestEnabled, mode == .survival, phase == .running,
               elapsed >= survivalTarget, survivalLevel == completedSurvivalLevels + 1 else { return }
         completedSurvivalLevels = survivalLevel
+        checkSurvivalAchievements()
         UserDefaults.standard.set(completedSurvivalLevels, forKey: "completedSurvivalLevels")
     }
     private var recordSuffix: String {

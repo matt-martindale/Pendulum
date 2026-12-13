@@ -69,7 +69,7 @@ struct GameConfiguration: Codable, Equatable {
     var arenaRadius: CGFloat = 184
     var ballRadius: CGFloat = 7
     var hubRadius: CGFloat = 25
-    var swingDuration: Double = 1.5
+    var swingDuration: Double = 1.2
     var swingAngle: CGFloat = 0.72
     var bladeLength: CGFloat = 150
     var bladeHalfAngle: CGFloat = 0.19
@@ -84,7 +84,7 @@ struct GameConfiguration: Codable, Equatable {
         return CGVector(dx: component, dy: -component)
     }
     var restitution: CGFloat = 0.94
-    var maximumBalls: Int = 650
+    var maximumBalls: Int = 400
     var pivot: CGPoint { CGPoint(x: 200, y: 220 - arenaRadius + 22) }
     static let defaults = GameConfiguration()
 

@@ -131,6 +131,98 @@ private struct PopupButtonStyle: ButtonStyle {
     var body: some Scene { WindowGroup { ContentView().preferredColorScheme(.dark) } }
 }
 
+private extension Color {
+    static let achievementGold = Color(red: 1, green: 0.77, blue: 0.16)
+}
+
+private struct AchievementToasts: View {
+    let unlocked: Set<Achievement>
+    @State private var pending: [Achievement] = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack {
+            if let achievement = pending.first {
+                HStack(spacing: 12) {
+                    Image(systemName: "trophy.fill")
+                        .font(.title2)
+                        .foregroundStyle(Color.achievementGold)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Achievement unlocked").font(.caption).foregroundStyle(.secondary)
+                        Text(achievement.details.title).font(.headline)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+                .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
+                .accessibilityElement(children: .combine)
+                .id(achievement)
+                .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                .task(id: achievement) {
+                    UIAccessibility.post(notification: .announcement,
+                                         argument: "Achievement unlocked. \(achievement.details.title)")
+                    do { try await Task.sleep(for: .seconds(3)) } catch { return }
+                    if pending.first == achievement { pending.removeFirst() }
+                }
+            }
+        }
+        .padding(.top, 8)
+        .allowsHitTesting(false)
+        .animation(.easeInOut(duration: 0.25), value: pending.first)
+        .onChange(of: unlocked) { old, new in
+            pending += Achievement.allCases.filter { new.contains($0) && !old.contains($0) }
+        }
+    }
+}
+
+private struct AchievementsView: View {
+    @ObservedObject var model: GameModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("\(model.achievements.count) of \(Achievement.allCases.count) unlocked")
+                        .font(.headline)
+                    ProgressView(value: Double(model.achievements.count), total: Double(Achievement.allCases.count))
+                        .tint(.pink)
+                }
+                .padding(.vertical, 6)
+                ForEach(Achievement.allCases, id: \.self) { achievement in
+                    let earned = model.achievements.contains(achievement)
+                    let details = achievement.details
+                    HStack(spacing: 14) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(details.title).font(.headline)
+                            Text(details.goal).font(.subheadline).foregroundStyle(.secondary)
+                            if !earned && (achievement == .survivor || achievement == .unstoppable) {
+                                Text("\(model.completedSurvivalLevels) / \(achievement == .survivor ? 10 : 50) levels")
+                                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "trophy.fill")
+                            .font(.title2)
+                            .foregroundStyle(earned ? Color.achievementGold : Color.gray.opacity(0.55))
+                            .accessibilityLabel(earned ? "Unlocked" : "Locked")
+                    }
+                    .padding(.vertical, 6)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .navigationTitle("Achievements")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
 struct ContentView: View {
     @StateObject private var model: GameModel
     @State private var arena: ArenaScene
@@ -139,10 +231,11 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showSettings = false
-    @State private var showHistory = false
+    @State private var showAchievements = false
+    @AppStorage("seenAchievementCount") private var seenAchievementCount = 0
     @State private var showSetup = false
     @State private var setupDetent: PresentationDetent = .large
-    @State private var draftMode: GameModel.Mode = .survival
+    @State private var draftMode: GameModel.Mode = .arenaFill
     @State private var draftNoteArena: GameModel.Arena = .octagon
     @State private var draftArena: GameModel.Arena = .round
     @State private var draftLevel = 1
@@ -159,7 +252,17 @@ struct ContentView: View {
         GeometryReader { geo in
             VStack(spacing: 8) {
                 HStack {
-                    Button { showHistory = true } label: { Image(systemName: "trophy").frame(width:44,height:44) }.accessibilityLabel("Record history")
+                    Button {
+                        seenAchievementCount = model.achievements.count
+                        showAchievements = true
+                    } label: {
+                        let hasNew = model.achievements.count > seenAchievementCount
+                        Image(systemName: hasNew ? "trophy.fill" : "trophy")
+                            .foregroundStyle(hasNew ? Color.yellow : Color.primary)
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Achievements")
+                    .accessibilityValue("\(model.achievements.count) of \(Achievement.allCases.count) unlocked")
                     Spacer()
                     Text("V I B E B A L L").accessibilityLabel("VIBEBALL").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     Spacer()
@@ -174,7 +277,7 @@ struct ContentView: View {
                 case .survival:
                     survivalHeading
                 case .arenaFill:
-                    Text("LONGEST RUN  \(GameModel.format(model.best))").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    EmptyView()
                 case .lastBallStanding:
                     if model.phase == .ready {
                         Button("Select Color") { showColorPicker = true }
@@ -248,7 +351,9 @@ struct ContentView: View {
                 showSettings = false
             }
         }
-        .sheet(isPresented:$showHistory) { NavigationStack { List { Section("Longest run") { Text(GameModel.format(model.best)).font(.largeTitle.monospacedDigit()) }; Section("Recent runs") { if model.history.isEmpty { Text("No completed runs yet.").foregroundStyle(.secondary) }; ForEach(model.history) { r in HStack { VStack(alignment:.leading) { Text(GameModel.format(r.duration)).monospacedDigit(); Text(r.date,style:.date).font(.caption).foregroundStyle(.secondary) }; Spacer(); if r.newRecord { Image(systemName:"trophy.fill").foregroundStyle(.yellow) } } } } }.navigationTitle("Records").toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { showHistory=false } } } } }
+        .sheet(isPresented: $showAchievements) {
+            AchievementsView(model: model)
+        }
         .accessibilityHidden(model.phase == .paused || model.phase == .finished || choosingSurvivor)
         .overlay {
             if model.phase == .paused {
@@ -295,6 +400,9 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
                 }
             }
+        }
+        .overlay(alignment: .top) {
+            AchievementToasts(unlocked: model.achievements)
         }
     }
     private var arenaView: some View {
@@ -366,7 +474,7 @@ struct ContentView: View {
         }
     }
     private var arenaActive: Bool {
-        scenePhase == .active && !showHistory && !showSettings && !showSetup
+        scenePhase == .active && !showAchievements && !showSettings && !showSetup
     }
     private func applySetup(mode: GameModel.Mode, arenaType: GameModel.Arena, level: Int) {
         guard model.phase == .ready else { return }
