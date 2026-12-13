@@ -112,37 +112,37 @@ final class SurvivalLevel {
             arenaRadius: 166, hubRadius: 30, bladeHalfAngleDegrees: 17, bladeLength: 128, obstacles: funnel),
 
         // Level 21 · 42% survived
-        .piston(seconds: 6, descentTime: 0.55, returnTime: 1.2,
+        .piston(seconds: 12, descentTime: 0.55, returnTime: 1.2,
             ballSize: 5, gravity: -13, restitution: 1,
             sideLength: 360, headWidth: 34, headThickness: 14, cornerAngle: 38, cornerReach: 24, obstacles: ramps),
 
         // Level 22 · 41% survived
-        .vortex(seconds: 7, sizePercent: 140, speedPercent: 105,
+        .vortex(seconds: 13, sizePercent: 140, speedPercent: 105,
             ballSize: 8, ballSpeed: 260, restitution: 0.82,
             arenaRadius: 190),
 
-        // Level 23 · 40% survived
-        .pendulum(seconds: 25, swingDuration: 2.1, swingAngleDegrees: 37,
+        // Level 23 · 34% survived
+        .pendulum(seconds: 35, swingDuration: 2.1, swingAngleDegrees: 37,
             ballSize: 4, ballSpeed: 65, restitution: 0.95,
-            arenaRadius: 154, hubRadius: 23, bladeHalfAngleDegrees: 12, bladeLength: 112),
+            arenaRadius: 170, hubRadius: 23, bladeHalfAngleDegrees: 12, bladeLength: 112, obstacles: diamondAndPegs),
 
         // Level 24 · 39% survived
-        .piston(seconds: 25, descentTime: 2.2, returnTime: 3.3,
+        .piston(seconds: 30, descentTime: 2.2, returnTime: 3.3,
             ballSize: 9, ballSpeed: 125, restitution: 0.96,
             sideLength: 380, headWidth: 24, headThickness: 18, cornerAngle: 55, cornerReach: 33, obstacles: staggered),
 
         // Level 25 · 38% survived
-        .vortex(seconds: 10, sizePercent: 75, speedPercent: 175,
+        .vortex(seconds: 18, sizePercent: 75, speedPercent: 175,
             ballSize: 4, gravity: -8, restitution: 0.9,
             arenaRadius: 166, obstacles: pinwheel),
 
         // Level 26 · 37% survived
-        .pendulum(seconds: 8, swingDuration: 0.85, swingAngleDegrees: 43,
+        .pendulum(seconds: 12, swingDuration: 0.85, swingAngleDegrees: 43,
             ballSize: 6, ballSpeed: 295, restitution: 1,
             arenaRadius: 166, hubRadius: 18, bladeHalfAngleDegrees: 8, bladeLength: 142, obstacles: pegs),
 
         // Level 27 · 36% survived
-        .vortex(seconds: 9, sizePercent: 90, speedPercent: 195,
+        .vortex(seconds: 14, sizePercent: 90, speedPercent: 195,
             ballSize: 4, ballSpeed: 210, restitution: 0.65,
             arenaRadius: 190),
 
@@ -277,6 +277,11 @@ final class SurvivalLevel {
 
     private static let diamond: [ArenaObstacle] = [
         ArenaObstacle(shape: .rectangle(width: 34, height: 34), offset: CGPoint(x: 0, y: 76), rotationDegrees: 45)
+    ]
+
+    private static let diamondAndPegs: [ArenaObstacle] = diamond + [
+        ArenaObstacle(shape: .circle(radius: 12), offset: CGPoint(x: -62, y: 25)),
+        ArenaObstacle(shape: .circle(radius: 12), offset: CGPoint(x: 62, y: 25))
     ]
 
     private static let rails: [ArenaObstacle] = [
