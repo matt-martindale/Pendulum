@@ -36,7 +36,7 @@ final class GameModel: ObservableObject {
         case circle = "Circle"
         case square = "Square"
         case octagon = "Octagon"
-        case round = "Pendulum"
+        case round = "VIBEBALL"
         case piston = "Piston"
     }
     enum Mode: String, CaseIterable {
@@ -122,7 +122,6 @@ final class GameModel: ObservableObject {
         let savedArena = d.string(forKey: "arenaType") ?? ""
         let selectedArena: Arena
         switch savedArena {
-        case "Round Pendulum": selectedArena = .round
         case "Square Piston": selectedArena = .piston
         default: selectedArena = Arena(rawValue: savedArena) ?? .round
         }

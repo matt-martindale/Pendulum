@@ -127,7 +127,7 @@ private struct PopupButtonStyle: ButtonStyle {
     }
 }
 
-@main struct PendulumApp: App {
+@main struct VibeballApp: App {
     var body: some Scene { WindowGroup { ContentView().preferredColorScheme(.dark) } }
 }
 
@@ -161,7 +161,7 @@ struct ContentView: View {
                 HStack {
                     Button { showHistory = true } label: { Image(systemName: "trophy").frame(width:44,height:44) }.accessibilityLabel("Record history")
                     Spacer()
-                    Text("V I B E B A L L").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text("V I B E B A L L").accessibilityLabel("VIBEBALL").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     Spacer()
                     Button { showSettings = true } label: { Image(systemName:"gearshape").frame(width:44,height:44) }.accessibilityLabel("Settings").disabled(!model.resourcesReady)
                 }.padding(.horizontal, 12)
@@ -284,7 +284,7 @@ struct ContentView: View {
                         LoadingBall().ignoresSafeArea()
                     }
                     VStack(spacing: 20) {
-                        Text("V I B E B A L L").font(.headline).foregroundStyle(.white)
+                        Text("V I B E B A L L").accessibilityLabel("VIBEBALL").font(.headline).foregroundStyle(.white)
                         if model.audioPreparationFailed {
                             Text("Couldn’t prepare game audio.")
                             Button("Try Again", action: rebuildArena).buttonStyle(.bordered)

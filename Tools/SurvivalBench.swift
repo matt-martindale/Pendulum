@@ -29,9 +29,9 @@ private struct Candidate {
         let args = "ballSize: \(size), ballSpeed: \(speed), gravity: \(gravity), restitution: \(bounce)"
         switch arena {
         case .round:
-            level = .pendulum(seconds: Double(seconds), swingDuration: 1.2, swingAngleDegrees: 35,
+            level = .vibeball(seconds: Double(seconds), swingDuration: 1.2, swingAngleDegrees: 35,
                               ballSize: CGFloat(size), ballSpeed: CGFloat(speed), gravity: CGFloat(gravity), restitution: bounce)
-            source = ".pendulum(seconds: \(seconds), swingDuration: 1.2, swingAngleDegrees: 35, \(args)),"
+            source = ".vibeball(seconds: \(seconds), swingDuration: 1.2, swingAngleDegrees: 35, \(args)),"
         case .piston:
             level = .piston(seconds: Double(seconds), descentTime: 0.65, returnTime: 1.2,
                             ballSize: CGFloat(size), ballSpeed: CGFloat(speed), gravity: CGFloat(gravity), restitution: bounce)

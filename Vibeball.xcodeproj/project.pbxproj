@@ -9,13 +9,13 @@
 			isa = PBXFileReference;
 			explicitFileType = wrapper.application;
 			includeInIndex = 0;
-			path = Pendulum.app;
+			path = Vibeball.app;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		BFFA5B6A06A08A8489C03DB8 = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
-			path = PendulumApp.swift;
+			path = VibeballApp.swift;
 			sourceTree = "<group>";
 		};
 		90DC82425FF4C198B3A0896A = {
@@ -94,7 +94,7 @@
 				AE39CD050D167D5B55164084,
 			);
 			sourceTree = "<group>";
-			path = Pendulum;
+			path = Vibeball;
 		};
 		AA5FCB5FA30C8485A83DFB14 = {
 			isa = PBXGroup;
@@ -111,7 +111,7 @@
 				AA5FCB5FA30C8485A83DFB14,
 			);
 			sourceTree = "<group>";
-			name = Pendulum;
+			name = Vibeball;
 		};
 		2875CDE2830CAFB86E7AFD4E = {
 			isa = PBXBuildFile;
@@ -197,7 +197,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = NVQX7ZW685;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = VibeBall;
+				INFOPLIST_KEY_CFBundleDisplayName = VIBEBALL;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIRequiresFullScreen = YES;
@@ -222,7 +222,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = NVQX7ZW685;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = VibeBall;
+				INFOPLIST_KEY_CFBundleDisplayName = VIBEBALL;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIRequiresFullScreen = YES;
@@ -257,8 +257,8 @@
 			);
 			buildRules = ();
 			dependencies = ();
-			name = Pendulum;
-			productName = Pendulum;
+			name = Vibeball;
+			productName = Vibeball;
 			productReference = 770E3C21BD5AAF13C2D2A3D1;
 			productType = "com.apple.product-type.application";
 		};

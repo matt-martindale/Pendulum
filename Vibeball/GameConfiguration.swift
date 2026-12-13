@@ -97,7 +97,7 @@ struct GameConfiguration: Codable, Equatable {
     }()
     init() {}
 
-    // Older configurations used the pendulum timing for both arenas.
+    // Older configurations used the swing timing for both arenas.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         spinnerSize = try c.decodeIfPresent(Double.self, forKey: .spinnerSize) ?? 100

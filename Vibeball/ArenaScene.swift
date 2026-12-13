@@ -57,7 +57,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         .removeFromParent()
     ])
     #if DEBUG
-    private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Pendulum", category: "FrameTiming")
+    private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Vibeball", category: "FrameTiming")
     private var lastStallLog: TimeInterval = -.infinity
     private var frameStart: TimeInterval = 0
     #endif
@@ -1317,7 +1317,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
 
 // AVAudioPlayer and all potentially blocking audio operations stay off the render thread.
 private final class GameSoundPlayer {
-    private let queue = DispatchQueue(label: "pendulum.sound", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "vibeball.sound", qos: .userInitiated)
     private let resource: String
     private let volume: Float
     private let maximumPops: Int
