@@ -71,10 +71,10 @@ private struct ArenaPreview: Shape {
         let box = CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side)
         var path = Path()
         switch arena {
-        case .circle, .square, .octagon, .spinner:
+        case .circle, .square, .octagon, .vortex:
             path.addLines(arena.noteVertices(in: box))
             path.closeSubpath()
-            if arena == .spinner {
+            if arena == .vortex {
                 let y = side / 2 * C.spinnerFloorRatio
                 let x = sqrt(side * side / 4 - y * y)
                 path.move(to: CGPoint(x: box.midX - x, y: box.midY + y))
@@ -323,7 +323,7 @@ struct ContentView: View {
                         let diameter = 2 * model.arenaConfiguration.arenaRadius * scale
                         let bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
                         let shape: AnyShape = switch model.arenaType {
-                        case .round, .circle, .spinner: AnyShape(Circle())
+                        case .round, .circle, .vortex: AnyShape(Circle())
                         case .square: AnyShape(Rectangle())
                         case .octagon: AnyShape(Path { path in
                             path.addLines(model.arenaType.noteVertices(in: bounds))
@@ -524,7 +524,7 @@ struct ContentView: View {
                     } else {
                         let music = draftMode == .notes
                         let selection = music ? $draftNoteArena : $draftArena
-                        let options = music ? GameModel.Arena.noteArenas : [.round, .piston, .spinner]
+                        let options = music ? GameModel.Arena.noteArenas : [.round, .piston, .vortex]
                         Text("ARENA").font(.caption).foregroundStyle(.secondary).padding(.top, 8)
                         HStack(spacing: 12) {
                             ForEach(options, id: \.self) { option in
@@ -778,7 +778,7 @@ struct SettingsView: View {
                         control("Note pads", Binding(get: { Double(notes.count) },
                             set: { notes.count = Int($0.rounded()) }), 1...Double(GameModel.noteRange.upperBound), step: 1, unit: "")
                     }
-                    Section("Spinning S obstacle") {
+                    Section("Vortex obstacle") {
                         control("Size", $notes.sizePercent, NoteSettings.sizeRange, step: 5, unit: "%")
                         control("Rotation speed", $notes.speedPercent, NoteSettings.speedRange, step: 5, unit: "%")
                     }
@@ -801,7 +801,7 @@ struct SettingsView: View {
                     Section(model.arenaType.rawValue) {
                         switch model.arenaType {
                         case .octagon, .circle, .square: EmptyView()
-                        case .spinner:
+                        case .vortex:
                             control("Size", $draft.spinnerSize, NoteSettings.sizeRange, step: 5, unit: "%")
                             control("Rotation speed", $draft.spinnerSpeed, NoteSettings.speedRange, step: 5, unit: "%")
                         case .round:

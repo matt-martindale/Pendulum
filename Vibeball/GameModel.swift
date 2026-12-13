@@ -32,11 +32,11 @@ struct NoteSettings: Equatable {
 final class GameModel: ObservableObject {
     enum Arena: String, CaseIterable {
         static let noteArenas: [Arena] = [.octagon, .circle, .square]
-        case spinner = "Spinning S"
+        case vortex = "Vortex"
         case circle = "Circle"
         case square = "Square"
         case octagon = "Octagon"
-        case round = "VIBEBALL"
+        case round = "Pendulum"
         case piston = "Piston"
     }
     enum Mode: String, CaseIterable {
@@ -97,7 +97,7 @@ final class GameModel: ObservableObject {
     @Published var sound: Bool { didSet { UserDefaults.standard.set(sound, forKey: "sound") } }
     @Published var haptics: Bool { didSet { UserDefaults.standard.set(haptics, forKey: "haptics") } }
     private static func configurationKey(for arena: Arena) -> String {
-        if arena == .spinner { return "gameConfiguration.spinner" }
+        if arena == .vortex { return "gameConfiguration.spinner" }
         return arena == .round ? "gameConfiguration" : "gameConfiguration.squarePiston"
     }
     private static func savedConfiguration(for arena: Arena) -> GameConfiguration {
@@ -122,6 +122,7 @@ final class GameModel: ObservableObject {
         let savedArena = d.string(forKey: "arenaType") ?? ""
         let selectedArena: Arena
         switch savedArena {
+        case "Spinning S": selectedArena = .vortex
         case "Square Piston": selectedArena = .piston
         default: selectedArena = Arena(rawValue: savedArena) ?? .round
         }
@@ -178,7 +179,7 @@ final class GameModel: ObservableObject {
     }
     private var recordSuffix: String {
         let configurationSuffix = configuration.recordKey == GameConfiguration.originalRecordKey ? "" : "." + configuration.recordKey
-        if manualArena == .spinner { return ".spinner" + configurationSuffix }
+        if manualArena == .vortex { return ".spinner" + configurationSuffix }
         return manualArena == .piston ? ".squarePiston" + configurationSuffix : configurationSuffix
     }
     func selectArena(_ arena: Arena) {

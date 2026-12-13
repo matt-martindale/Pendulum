@@ -105,7 +105,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             updateCrusherSpeed(model.noteSettings.speedPercent)
             crushAudio.prepare(in: preparation)
             border = NoteBorder(arena: arenaType, box: square, count: model.noteCount, group: preparation)
-        } else if arenaType == .spinner {
+        } else if arenaType == .vortex {
             crusher = SpinningCrusher(center: C.center, scale: CGFloat(config.spinnerSize / 100))
             updateCrusherSpeed(config.spinnerSpeed)
             crushAudio.prepare(in: preparation)
@@ -142,7 +142,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private func finishPreparing() {
         guard view != nil, let model, model.arenaType == arenaType,
               model.arenaConfiguration == config, model.arenaObstacles == obstacles else { return }
-        guard crushAudio.isPrepared, border?.ready ?? (arenaType == .spinner || (hammerAudio.isPrepared && whooshAudio.isPrepared)) else {
+        guard crushAudio.isPrepared, border?.ready ?? (arenaType == .vortex || (hammerAudio.isPrepared && whooshAudio.isPrepared)) else {
             model.audioPreparationFailed = true
             return
         }
@@ -249,7 +249,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         ring.physicsBody = SKPhysicsBody(edgeLoopFrom: CGPath(ellipseIn: CGRect(x: -config.arenaRadius,y: -config.arenaRadius,width: config.arenaRadius*2,height: config.arenaRadius*2), transform: nil))
         ring.physicsBody?.categoryBitMask = PhysicsCategory.wall; ring.physicsBody?.restitution = 1; ring.physicsBody?.friction = 0
         arenaLayer.addChild(ring)
-        if arenaType == .spinner, let crusher {
+        if arenaType == .vortex, let crusher {
             setupSpinnerFloor()
             arenaLayer.addChild(crusher.node)
             return
@@ -403,7 +403,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             for slot in 0..<80 {
                 var angle = direction + CGFloat(slot % 40) * .pi / 20
                 let distance = slot < 40 ? inner : outer
-                if arenaType == .spinner && C.center.y + distance * sin(angle) < config.spinnerFloorY(at: C.center.x + distance * cos(angle)) + config.ballRadius + 1 {
+                if arenaType == .vortex && C.center.y + distance * sin(angle) < config.spinnerFloorY(at: C.center.x + distance * cos(angle)) + config.ballRadius + 1 {
                     // Mirror blocked launch positions to keep both replacements inside the arena.
                     angle = -angle
                 }
@@ -505,7 +505,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         guard !obstaclePlacementMasks.contains(where: { $0.contains(p) }) else { return false }
         if let crusher {
             let inset = config.ballRadius + 1
-            if arenaType == .spinner && p.y < config.spinnerFloorY(at: p.x) + inset { return false }
+            if arenaType == .vortex && p.y < config.spinnerFloorY(at: p.x) + inset { return false }
             let bounds = square.insetBy(dx: inset, dy: inset)
             guard crusher.allows(p, ballRadius: config.ballRadius),
                   path(arenaType.noteVertices(in: bounds)).contains(p) else { return false }
@@ -528,7 +528,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
     #if SURVIVAL_BENCHMARK
     func prepareTrial() {
-        if arenaType == .spinner {
+        if arenaType == .vortex {
             crusher = SpinningCrusher(center: C.center, scale: CGFloat(config.spinnerSize / 100))
             updateCrusherSpeed(config.spinnerSpeed)
         }
@@ -673,7 +673,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
         let pistonProgress = (raisedFace - pistonHead.position.y) / pistonTravel
         config = next
-        let spinnerResized = arenaType == .spinner && old.spinnerSize != next.spinnerSize
+        let spinnerResized = arenaType == .vortex && old.spinnerSize != next.spinnerSize
         if spinnerResized, let previous = crusher {
             let replacement = SpinningCrusher(center: C.center, scale: CGFloat(next.spinnerSize / 100))
             replacement.rotate(to: previous.angle)
@@ -681,7 +681,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             arenaLayer.addChild(replacement.node)
             crusher = replacement
         }
-        if arenaType == .spinner { updateCrusherSpeed(next.spinnerSpeed) }
+        if arenaType == .vortex { updateCrusherSpeed(next.spinnerSpeed) }
         physicsWorld.gravity = CGVector(dx: 0, dy: next.effectiveGravity)
         if reshape {
             arenaLayer.removeAllChildren()
@@ -743,7 +743,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             let r = min(safe, config.arenaRadius - config.ballRadius - 1)
             let x = C.center.x + r * cos(angle)
             let y = C.center.y + r * sin(angle)
-            return CGPoint(x: x, y: arenaType == .spinner ? max(y, config.spinnerFloorY(at: x) + config.ballRadius + 1) : y)
+            return CGPoint(x: x, y: arenaType == .vortex ? max(y, config.spinnerFloorY(at: x) + config.ballRadius + 1) : y)
         }
         guard !valid(point) else { return point }
         let inset = config.ballRadius + 0.5
@@ -1130,7 +1130,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         var escaped = false
 
         // Recover balls pushed through the platform by a crowded fill.
-        if arenaType == .spinner && position.y < config.spinnerFloorY(at: position.x) {
+        if arenaType == .vortex && position.y < config.spinnerFloorY(at: position.x) {
             position.y = config.spinnerFloorY(at: position.x) + inset
             velocity.dy = abs(velocity.dy)
             escaped = true
@@ -1222,7 +1222,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 }
                 if position != ball.position { ball.position = position }
                 if velocity != body.velocity { body.velocity = velocity }
-                if arenaType == .spinner {
+                if arenaType == .vortex {
                     checkLowBounce(id, at: position, body: body, reach: crusher.outerRadius)
                 }
             } else if pinched(ball.position) {
@@ -1270,7 +1270,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             n.physicsBody=nil; n.zPosition=4
             n.run(squishAction)
             if firstCrush==nil { firstCrush=elapsed }
-            if mode == .notes || (mode == .arenaFill && arenaType == .spinner) {
+            if mode == .notes || (mode == .arenaFill && arenaType == .vortex) {
                 let limit = mode == .notes ? GameModel.noteBallLimit : config.maximumBalls
                 splitCrusherBall(at: n.position, limit: limit)
             } else if mode == .arenaFill {
@@ -1447,7 +1447,7 @@ extension GameModel.Arena {
         switch self {
         case .square: sides = 4
         case .octagon: sides = 8
-        case .circle, .spinner: sides = 128 // Keep chord error below 0.06 scene points.
+        case .circle, .vortex: sides = 128 // Keep chord error below 0.06 scene points.
         case .round, .piston: preconditionFailure("Expected a Note Hunt arena")
         }
         let halfAngle = CGFloat.pi / CGFloat(sides)

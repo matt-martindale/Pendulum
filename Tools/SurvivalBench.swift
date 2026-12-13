@@ -36,10 +36,10 @@ private struct Candidate {
             level = .piston(seconds: Double(seconds), descentTime: 0.65, returnTime: 1.2,
                             ballSize: CGFloat(size), ballSpeed: CGFloat(speed), gravity: CGFloat(gravity), restitution: bounce)
             source = ".piston(seconds: \(seconds), descentTime: 0.65, returnTime: 1.2, \(args)),"
-        case .spinner:
-            level = .spinner(seconds: Double(seconds), ballSize: CGFloat(size), ballSpeed: CGFloat(speed),
+        case .vortex:
+            level = .vortex(seconds: Double(seconds), ballSize: CGFloat(size), ballSpeed: CGFloat(speed),
                              gravity: CGFloat(gravity), restitution: bounce)
-            source = ".spinner(seconds: \(seconds), \(args)),"
+            source = ".vortex(seconds: \(seconds), \(args)),"
         default: preconditionFailure("Expected a Survival arena")
         }
     }
@@ -94,7 +94,7 @@ enum SurvivalBench {
         var csv = "candidate,trial,seed,idleFrames,x,y,vx,vy,seconds,won\n"
         for id in 1...count {
             if bag.isEmpty {
-                let arenas: [GameModel.Arena] = [.round, .piston, .spinner]
+                let arenas: [GameModel.Arena] = [.round, .piston, .vortex]
                 bag = arenas.flatMap { [($0, true), ($0, false)] }.shuffled(using: &rng)
             }
             let (arena, gravity) = bag.removeLast()

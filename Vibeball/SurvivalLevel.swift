@@ -22,7 +22,7 @@ final class SurvivalLevel {
             sideLength: 360, headWidth: 27, headThickness: 32, cornerAngle: 55, cornerReach: 24, obstacles: ramps),
 
         // Level 3 · 78% survived
-        .spinner(seconds: 10, sizePercent: 55, speedPercent: 80,
+        .vortex(seconds: 10, sizePercent: 55, speedPercent: 80,
             ballSize: 5, gravity: -18, restitution: 0.9,
             arenaRadius: 166),
 
@@ -37,7 +37,7 @@ final class SurvivalLevel {
             sideLength: 332, headWidth: 24, headThickness: 18, cornerAngle: 55, cornerReach: 33),
 
         // Level 6 · 64% survived
-        .spinner(seconds: 7, sizePercent: 105, speedPercent: 55,
+        .vortex(seconds: 7, sizePercent: 105, speedPercent: 55,
             ballSize: 8, ballSpeed: 210, restitution: 1,
             arenaRadius: 180, obstacles: rails),
 
@@ -52,7 +52,7 @@ final class SurvivalLevel {
             sideLength: 360, headWidth: 45, headThickness: 35, cornerAngle: 30, cornerReach: 52, obstacles: sides),
 
         // Level 9 · 58% survived
-        .spinner(seconds: 15, sizePercent: 75, speedPercent: 175,
+        .vortex(seconds: 15, sizePercent: 75, speedPercent: 175,
             ballSize: 5, ballSpeed: 65, restitution: 0.95,
             arenaRadius: 190, obstacles: gate),
 
@@ -67,7 +67,7 @@ final class SurvivalLevel {
             sideLength: 380, headWidth: 27, headThickness: 32, cornerAngle: 55, cornerReach: 46),
 
         // Level 12 · 49% survived
-        .spinner(seconds: 23, sizePercent: 55, speedPercent: 80,
+        .vortex(seconds: 23, sizePercent: 55, speedPercent: 80,
             ballSize: 6, gravity: -8, restitution: 0.8,
             arenaRadius: 166, obstacles: rails),
 
@@ -87,7 +87,7 @@ final class SurvivalLevel {
             arenaRadius: 180, hubRadius: 23, bladeHalfAngleDegrees: 14, bladeLength: 156, obstacles: diamond),
 
         // Level 16 · 49% survived
-        .spinner(seconds: 8, sizePercent: 75, speedPercent: 175,
+        .vortex(seconds: 8, sizePercent: 75, speedPercent: 175,
             ballSize: 8, ballSpeed: 65, restitution: 1,
             arenaRadius: 154, obstacles: gate),
 
@@ -102,7 +102,7 @@ final class SurvivalLevel {
             sideLength: 380, headWidth: 56, headThickness: 22, cornerAngle: 50, cornerReach: 25),
 
         // Level 19 · 45% survived
-        .spinner(seconds: 13, sizePercent: 105, speedPercent: 55,
+        .vortex(seconds: 13, sizePercent: 105, speedPercent: 55,
             ballSize: 4, gravity: -4, restitution: 1,
             arenaRadius: 190, obstacles: rails),
 
@@ -117,7 +117,7 @@ final class SurvivalLevel {
             sideLength: 360, headWidth: 34, headThickness: 14, cornerAngle: 38, cornerReach: 24, obstacles: ramps),
 
         // Level 22 · 41% survived
-        .spinner(seconds: 7, sizePercent: 140, speedPercent: 105,
+        .vortex(seconds: 7, sizePercent: 140, speedPercent: 105,
             ballSize: 8, ballSpeed: 260, restitution: 0.82,
             arenaRadius: 190),
 
@@ -132,7 +132,7 @@ final class SurvivalLevel {
             sideLength: 380, headWidth: 24, headThickness: 18, cornerAngle: 55, cornerReach: 33, obstacles: staggered),
 
         // Level 25 · 38% survived
-        .spinner(seconds: 10, sizePercent: 75, speedPercent: 175,
+        .vortex(seconds: 10, sizePercent: 75, speedPercent: 175,
             ballSize: 4, gravity: -8, restitution: 0.9,
             arenaRadius: 166, obstacles: pinwheel),
 
@@ -142,7 +142,7 @@ final class SurvivalLevel {
             arenaRadius: 166, hubRadius: 18, bladeHalfAngleDegrees: 8, bladeLength: 142, obstacles: pegs),
 
         // Level 27 · 36% survived
-        .spinner(seconds: 9, sizePercent: 90, speedPercent: 195,
+        .vortex(seconds: 9, sizePercent: 90, speedPercent: 195,
             ballSize: 4, ballSpeed: 210, restitution: 0.65,
             arenaRadius: 190),
 
@@ -157,7 +157,7 @@ final class SurvivalLevel {
             arenaRadius: 166, hubRadius: 30, bladeHalfAngleDegrees: 14, bladeLength: 151, obstacles: funnel),
 
         // Level 30 · 33% survived
-        .spinner(seconds: 11, sizePercent: 75, speedPercent: 175,
+        .vortex(seconds: 11, sizePercent: 75, speedPercent: 175,
             ballSize: 10, ballSpeed: 295, restitution: 0.95,
             arenaRadius: 180, obstacles: pinwheel),
 
@@ -167,7 +167,7 @@ final class SurvivalLevel {
             sideLength: 360, headWidth: 34, headThickness: 14, cornerAngle: 38, cornerReach: 24, obstacles: ramps),
 
         // Level 32 · 30% survived
-        .spinner(seconds: 8, sizePercent: 125, speedPercent: 145,
+        .vortex(seconds: 8, sizePercent: 125, speedPercent: 145,
             ballSize: 4, ballSpeed: 210, restitution: 0.95,
             arenaRadius: 180),
 
@@ -182,7 +182,7 @@ final class SurvivalLevel {
             sideLength: 380, headWidth: 45, headThickness: 35, cornerAngle: 30, cornerReach: 52),
 
         // Level 35 · 26% survived
-        .spinner(seconds: 16, sizePercent: 90, speedPercent: 195,
+        .vortex(seconds: 16, sizePercent: 90, speedPercent: 195,
             ballSize: 10, ballSpeed: 125, restitution: 0.65,
             arenaRadius: 190, obstacles: rails),
 
@@ -197,7 +197,7 @@ final class SurvivalLevel {
             sideLength: 360, headWidth: 24, headThickness: 18, cornerAngle: 55, cornerReach: 33, obstacles: ramps),
 
         // Level 38 · 21% survived
-        .spinner(seconds: 10, sizePercent: 125, speedPercent: 145,
+        .vortex(seconds: 10, sizePercent: 125, speedPercent: 145,
             ballSize: 6, gravity: -8, restitution: 0.72,
             arenaRadius: 190),
 
@@ -212,7 +212,7 @@ final class SurvivalLevel {
             sideLength: 360, headWidth: 56, headThickness: 22, cornerAngle: 50, cornerReach: 25),
 
         // Level 41 · 17% survived
-        .spinner(seconds: 20, sizePercent: 105, speedPercent: 55,
+        .vortex(seconds: 20, sizePercent: 105, speedPercent: 55,
             ballSize: 8, ballSpeed: 295, restitution: 0.95,
             arenaRadius: 166, obstacles: gate),
 
@@ -227,7 +227,7 @@ final class SurvivalLevel {
             sideLength: 360, headWidth: 45, headThickness: 35, cornerAngle: 30, cornerReach: 24, obstacles: ramps),
 
         // Level 44 · 13% survived
-        .spinner(seconds: 15, sizePercent: 90, speedPercent: 195,
+        .vortex(seconds: 15, sizePercent: 90, speedPercent: 195,
             ballSize: 6, gravity: -18, restitution: 0.9,
             arenaRadius: 180),
 
@@ -237,7 +237,7 @@ final class SurvivalLevel {
             arenaRadius: 166, hubRadius: 18, bladeHalfAngleDegrees: 17, bladeLength: 128, obstacles: pegs),
 
         // Level 46 · 11% survived
-        .spinner(seconds: 25, sizePercent: 105, speedPercent: 55,
+        .vortex(seconds: 25, sizePercent: 105, speedPercent: 55,
             ballSize: 8, ballSpeed: 260, restitution: 0.82,
             arenaRadius: 166, obstacles: rails),
 
@@ -247,7 +247,7 @@ final class SurvivalLevel {
             sideLength: 360, headWidth: 27, headThickness: 32, cornerAngle: 55, cornerReach: 46, obstacles: sides),
 
         // Level 48 · 8% survived
-        .spinner(seconds: 9, sizePercent: 140, speedPercent: 105,
+        .vortex(seconds: 9, sizePercent: 140, speedPercent: 105,
             ballSize: 8, gravity: -18, restitution: 0.8,
             arenaRadius: 180),
 
@@ -339,8 +339,8 @@ final class SurvivalLevel {
         return arena
     }
 
-    // Size and rotation speed are percentages of the standard Spinning S.
-    static func spinner(
+    // Size and rotation speed are percentages of the standard Vortex.
+    static func vortex(
         seconds: TimeInterval,
         sizePercent: Double = 100,
         speedPercent: Double = 100,
@@ -355,7 +355,7 @@ final class SurvivalLevel {
         arena.arenaRadius = arenaRadius
         arena.spinnerSize = sizePercent
         arena.spinnerSpeed = speedPercent
-        return SurvivalLevel(seconds: seconds, arenaType: .spinner, arena: arena, obstacles: obstacles)
+        return SurvivalLevel(seconds: seconds, arenaType: .vortex, arena: arena, obstacles: obstacles)
     }
 
     static func vibeball(
