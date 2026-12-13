@@ -72,8 +72,8 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private var firstFrameComplete = false
     private let crushAudio = GameSoundPlayer(resource: "pop", volume: 0.22, maximumPops: 10)
     private let hammerAudio = GameSoundPlayer(resource: "soft-hammer-thud", volume: 0.30)
-    private let humAudio = GameSoundPlayer(resource: "electric-hum", volume: 0.18)
-    private var humTriggered = false
+    private var humSession = 0
+    private let humAudio = GameSoundPlayer(resource: "electric-hum", volume: 0.055)
     private let whooshAudio = GameSoundPlayer(resource: "whoosh", volume: 0.22)
     private var lastWhooshImpact: Int?
     private var bladeAngle: CGFloat = 0
@@ -104,14 +104,14 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         preparation.enter()
         SKTexture.preload(Self.ballTextures) { [preparation] in preparation.leave() }
         if let model, model.mode == .notes {
-            crusher = SpinningCrusher(center: C.center, scale: CGFloat(model.noteSettings.sizePercent / 100))
+            crusher = SpinningCrusher(center: C.center, scale: CGFloat(model.noteSettings.sizePercent / 100), baseGlow: 5)
             updateCrusherSpeed(model.noteSettings.speedPercent)
             crushAudio.prepare(in: preparation)
             border = NoteBorder(arena: arenaType, box: square, count: model.noteCount, group: preparation)
         } else if arenaType == .vortex {
             crusher = SpinningCrusher(center: C.center, scale: CGFloat(config.spinnerSize / 100))
             updateCrusherSpeed(config.spinnerSpeed)
-            humAudio.prepare(in: preparation)
+            humAudio.prepareAmbient(in: preparation)
             crushAudio.prepare(in: preparation)
         } else {
             for sound in [crushAudio, hammerAudio, whooshAudio] { sound.prepare(in: preparation) }
@@ -682,6 +682,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         lastFeedback = -10
         model?.balls = balls.count
         model?.phase = .running
+        updateHum()
     }
     // Settings suspends playback. Keep the scene, ball identities and run clock intact.
     func updatePhysics(_ next: GameConfiguration) {
@@ -847,9 +848,29 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         model?.phase = .finished
         updatePlayback()
     }
+    private func updateHum() {
+        guard arenaType == .vortex else { return }
+        if active && model?.phase == .running && model?.sound == true {
+            let session = humSession
+            humAudio.playAmbient { [weak self] gain, duration in
+                guard let self, self.humSession == session else { return }
+                self.crusher?.fadeGlow(to: CGFloat(gain), duration: duration)
+            }
+        } else {
+            stopHum()
+        }
+    }
+
+    private func stopHum() {
+        guard arenaType == .vortex else { return }
+        humSession += 1
+        humAudio.stop()
+        crusher?.clearGlow()
+    }
+
     private func updatePlayback() {
+        updateHum()
         let shouldRun = active && model?.phase == .running
-        if !shouldRun && arenaType == .vortex { humAudio.stop() }
         if shouldRun != (activeRunStart != nil) {
             let now = CACurrentMediaTime()
             if shouldRun { activeRunStart = now; prepareHaptics() }
@@ -869,8 +890,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         belowSpinnerSince.removeAll()
         border?.reset()
         crusher?.rotate()
-        humTriggered = false
-        if arenaType == .vortex { humAudio.stop() }
+        stopHum()
         model?.litNotes = 0
         closingSide = 0
         pistonCanCrush = false
@@ -1044,16 +1064,6 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                         ball.position = position
                         body.velocity = config.gravityEnabled ? velocity : constantSpeedVelocity(velocity)
                     }
-                }
-            }
-            if arenaType == .vortex, running, model?.sound == true {
-                if let start = crusher.humStartTime {
-                    if !humTriggered {
-                        humAudio.play(startTime: start, restart: true, fadeIn: 0.06)
-                        humTriggered = true
-                    }
-                } else {
-                    humTriggered = false
                 }
             }
             beforePhysics = balls.mapValues { $0.position }
@@ -1358,7 +1368,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         } else if balls.count>=config.maximumBalls {
             elapsed = runTime(); accumulatedActiveTime = elapsed; activeRunStart = nil
             model?.finish(time:elapsed,count:balls.count,first:firstCrush); isPaused=true
-            if arenaType == .vortex { humAudio.stop() }
+            stopHum()
         }
         #if DEBUG
         let crushCost = (CACurrentMediaTime()-crushStart)*1000
@@ -1377,6 +1387,7 @@ private final class GameSoundPlayer {
     private let maximumPops: Int
     private var players: [AVAudioPlayer] = []
     private var playingIndex: Int?
+    private var nextFade: DispatchWorkItem?
     private let gate = DispatchSemaphore(value: 1)
 
     init(resource: String, volume: Float, maximumPops: Int = 1) {
@@ -1413,6 +1424,46 @@ private final class GameSoundPlayer {
         }
     }
 
+    func prepareAmbient(in group: DispatchGroup) {
+        queue.async(group: group) { [weak self] in
+            guard let self, let data = Self.ambientLoop,
+                  let player = try? AVAudioPlayer(data: data) else { return }
+            player.numberOfLoops = -1
+            player.volume = 0
+            if player.prepareToPlay() { self.players = [player] }
+        }
+    }
+
+    // Cache the rendered loop across scenes. No modulation runs on the physics thread.
+    private static let ambientLoop: Data? = {
+        guard let url = Bundle.main.url(forResource: "electric-hum", withExtension: "wav"),
+              let file = try? AVAudioFile(forReading: url),
+              let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+              (try? file.read(into: buffer)) != nil,
+              let source = buffer.floatChannelData?[0] else { return nil }
+        let rate = Int(file.processingFormat.sampleRate)
+        let start = rate * 3 / 5
+        let overlap = rate / 8
+        guard Int(buffer.frameLength) >= start + rate + overlap else { return nil }
+        // Blend the steady middle of the recording, skipping its attack and tail.
+        var cycle = Array(UnsafeBufferPointer(start: source + start, count: rate))
+        for i in 0..<overlap {
+            let angle = Float(i) / Float(overlap) * .pi / 2
+            cycle[i] = source[start + rate + i] * cos(angle) + cycle[i] * sin(angle)
+        }
+        cycle.append(cycle[0])
+        let frames = 12 * rate
+        let samples: [Float] = (0..<frames).map { i in
+            let phase = 2 * Double.pi * Double(i) / Double(frames)
+            // A smooth time offset shifts pitch by ±1.5%.
+            let offset = Double(i) + Double(rate) * 0.014 * sin(2 * phase)
+            let index = Int(offset) % rate
+            let fraction = Float(offset - floor(offset))
+            return cycle[index] + fraction * (cycle[index + 1] - cycle[index])
+        }
+        return waveData(samples, sampleRate: rate)
+    }()
+
     private func mixedPops(_ source: [Float], sampleRate: Int, count: Int) -> Data {
         let spacing = sampleRate * 7 / 1_000
         var mix = [Float](repeating: 0, count: spacing * (count - 1))
@@ -1432,7 +1483,7 @@ private final class GameSoundPlayer {
                 mix[start + frame] += gain * (source[index] + fraction * (next - source[index]))
             }
         }
-        return waveData(mix, sampleRate: sampleRate)
+        return Self.waveData(mix, sampleRate: sampleRate)
     }
 
     func prepareNote(index: Int, in group: DispatchGroup) {
@@ -1447,14 +1498,14 @@ private final class GameSoundPlayer {
                 let envelope = min(1, t * 200) * exp(-12 * t)
                 samples.append(Float(envelope * (sin(phase) + 0.2 * sin(2 * phase))))
             }
-            let data = self.waveData(samples, sampleRate: rate)
+            let data = Self.waveData(samples, sampleRate: rate)
             guard let player = try? AVAudioPlayer(data: data), player.prepareToPlay() else { return }
             player.volume = self.volume
             self.players = [player]
         }
     }
 
-    private func waveData(_ mix: [Float], sampleRate: Int) -> Data {
+    private static func waveData(_ mix: [Float], sampleRate: Int) -> Data {
         let peak = mix.reduce(Float(1)) { max($0, abs($1)) }
         let byteCount = UInt32(mix.count * 2)
         var data = Data("RIFF".utf8)
@@ -1477,15 +1528,43 @@ private final class GameSoundPlayer {
         return data
     }
 
+    private typealias FadeHandler = @MainActor @Sendable (Float, TimeInterval) -> Void
+
+    func playAmbient(onFade: @escaping @MainActor @Sendable (Float, TimeInterval) -> Void) {
+        queue.async { [self] in
+            guard let player = players.first, !player.isPlaying else { return }
+            nextFade?.cancel()
+            player.volume = 0
+            guard player.play() else { return }
+            playingIndex = 0
+            fadeAmbient(rising: true, onFade: onFade)
+        }
+    }
+
+    // Schedule independently of the audio loop so the swells never repeat on a fixed beat.
+    private func fadeAmbient(rising: Bool, onFade: @escaping FadeHandler) {
+        guard let player = players.first, player.isPlaying else { return }
+        let duration = TimeInterval.random(in: 3...6)
+        let gain = Float.random(in: rising ? 0.70...1.0 : 0.0...0.08)
+        player.setVolume(volume * gain, fadeDuration: duration)
+        DispatchQueue.main.async { onFade(gain, duration) }
+        let hold = TimeInterval.random(in: rising ? 0.2...1.2 : 1...4)
+        let work = DispatchWorkItem { [weak self] in self?.fadeAmbient(rising: !rising, onFade: onFade) }
+        nextFade = work
+        queue.asyncAfter(deadline: .now() + duration + hold, execute: work)
+    }
+
     func stop() {
         queue.async { [self] in
+            nextFade?.cancel()
+            nextFade = nil
             guard let playingIndex else { return }
             players[playingIndex].stop()
             self.playingIndex = nil
         }
     }
 
-    func play(count: Int = 1, startTime: TimeInterval = 0, restart: Bool = false, fadeIn: TimeInterval = 0) {
+    func play(count: Int = 1, startTime: TimeInterval = 0, restart: Bool = false) {
         // Never wait on the main thread or build a backlog of stale sounds.
         guard count > 0, gate.wait(timeout: .now()) == .success else { return }
         queue.async { [self] in
@@ -1498,11 +1577,7 @@ private final class GameSoundPlayer {
             }
             let player = players[index]
             player.currentTime = startTime
-            if fadeIn > 0 { player.volume = 0 }
-            if player.play() {
-                playingIndex = index
-                if fadeIn > 0 { player.setVolume(volume, fadeDuration: fadeIn) }
-            }
+            if player.play() { playingIndex = index }
         }
     }
 }
@@ -1628,6 +1703,7 @@ private final class NoteBorder {
 private final class SpinningCrusher {
     let node = SKNode()
     private let arms = [SKNode(), SKNode()]
+    private var halos: [SKShapeNode] = []
     private let points: [CGPoint]
     private let radius: CGFloat
     private let hubRadius: CGFloat
@@ -1636,15 +1712,7 @@ private final class SpinningCrusher {
     private(set) var angle: CGFloat = 0
     private let start = -CGFloat.pi / 3
 
-    // Tips meet vertically at multiples of pi. Align the hum's natural decay
-    // at 1.75 seconds with contact, even when the rotation speed changes.
-    var humStartTime: TimeInterval? {
-        let remaining = (ceil(angle / .pi) * .pi - angle)
-        guard speed > 0, remaining > 0, remaining <= min(0.5, speed * 0.32) else { return nil }
-        return 1.75 - Double(remaining / speed)
-    }
-
-    init(center: CGPoint, scale: CGFloat = 1) {
+    init(center: CGPoint, scale: CGFloat = 1, baseGlow: CGFloat = 1.5) {
         let arcRadius = 39 * scale
         radius = 3 * scale
         hubRadius = 11 * scale
@@ -1667,7 +1735,7 @@ private final class SpinningCrusher {
             rim.lineCap = .round
             rim.lineWidth = radius * 2
             rim.strokeColor = UIColor(red: 0.91, green: 0.57, blue: 0.33, alpha: 1)
-            rim.glowWidth = 5 * scale
+            rim.glowWidth = baseGlow * scale
             arm.addChild(rim)
             let core = SKShapeNode(path: path)
             core.lineWidth = 2.3 * scale
@@ -1682,6 +1750,36 @@ private final class SpinningCrusher {
         hub.zPosition = 0.5
         node.addChild(hub)
         rotate(to: start)
+    }
+
+    func fadeGlow(to gain: CGFloat, duration: TimeInterval) {
+        // Only Vortex creates halos. Animate opacity so the paths stay fixed as the arms spin.
+        if halos.isEmpty {
+            let path = CGMutablePath()
+            path.addLines(between: points)
+            halos = arms.map { arm in
+                let halo = SKShapeNode(path: path)
+                halo.lineCap = .round
+                halo.lineWidth = radius * 2
+                halo.strokeColor = UIColor(red: 1, green: 0.55, blue: 0.18, alpha: 1)
+                halo.glowWidth = radius * 5
+                halo.blendMode = .add
+                halo.zPosition = -0.3
+                halo.alpha = 0
+                arm.addChild(halo)
+                return halo
+            }
+        }
+        for halo in halos {
+            halo.run(.fadeAlpha(to: gain, duration: duration), withKey: "hum")
+        }
+    }
+
+    func clearGlow() {
+        for halo in halos {
+            halo.removeAction(forKey: "hum")
+            halo.alpha = 0
+        }
     }
 
     func rotate(to angle: CGFloat? = nil) {
