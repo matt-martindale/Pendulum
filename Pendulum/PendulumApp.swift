@@ -71,9 +71,15 @@ private struct ArenaPreview: Shape {
         let box = CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side)
         var path = Path()
         switch arena {
-        case .circle, .square, .octagon:
+        case .circle, .square, .octagon, .spinner:
             path.addLines(arena.noteVertices(in: box))
             path.closeSubpath()
+            if arena == .spinner {
+                let y = side / 2 * C.spinnerFloorRatio
+                let x = sqrt(side * side / 4 - y * y)
+                path.move(to: CGPoint(x: box.midX - x, y: box.midY + y))
+                path.addLine(to: CGPoint(x: box.midX + x, y: box.midY + y))
+            }
             let r = side * 0.115
             for sign: CGFloat in [-1, 1] {
                 path.move(to: CGPoint(x: box.midX - sign * r, y: box.midY - 1.8 * r))
@@ -134,6 +140,7 @@ struct ContentView: View {
     @State private var showSettings = false
     @State private var showHistory = false
     @State private var showSetup = false
+    @State private var setupDetent: PresentationDetent = .large
     @State private var draftMode: GameModel.Mode = .survival
     @State private var draftNoteArena: GameModel.Arena = .octagon
     @State private var draftArena: GameModel.Arena = .round
@@ -177,10 +184,19 @@ struct ContentView: View {
                             .frame(minHeight: 44)
                             .disabled(!model.resourcesReady)
                     } else if let pick = model.survivorPick {
-                        Text("Your pick: \(pick.title)")
-                            .font(.caption)
-                            .foregroundStyle(pick.tint)
-                            .frame(minHeight: 44)
+                        HStack(spacing: 8) {
+                            Circle().fill(pick.tint).frame(width: 16, height: 16)
+                            Text("Your pick").font(.subheadline.weight(.semibold))
+                            Text(pick.title)
+                                .font(.system(.title3, design: .rounded, weight: .bold))
+                                .foregroundStyle(pick.tint)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 6)
+                        .background(pick.tint.opacity(0.14), in: Capsule())
+                        .overlay { Capsule().strokeBorder(pick.tint.opacity(0.65), lineWidth: 1.5) }
+                        .accessibilityElement(children: .combine)
+                        .frame(minHeight: 44)
                     }
                 }
                 Group {
@@ -218,7 +234,7 @@ struct ContentView: View {
                         if model.hasRunInProgress { arena.reset() }
                         rebuildArena()
                     } else {
-                        arena.updateNoteSpeed(notes.speedPercent)
+                        arena.updateCrusherSpeed(notes.speedPercent)
                     }
                 } else if model.mode != .survival, config != model.configuration {
                     model.apply(config)
@@ -306,7 +322,7 @@ struct ContentView: View {
                         let diameter = 2 * model.arenaConfiguration.arenaRadius * scale
                         let bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
                         let shape: AnyShape = switch model.arenaType {
-                        case .round, .circle: AnyShape(Circle())
+                        case .round, .circle, .spinner: AnyShape(Circle())
                         case .square: AnyShape(Rectangle())
                         case .octagon: AnyShape(Path { path in
                             path.addLines(model.arenaType.noteVertices(in: bounds))
@@ -384,6 +400,7 @@ struct ContentView: View {
             draftMode = model.mode
             draftArena = model.manualArena
             draftLevel = model.survivalLevel
+            setupDetent = .large
             showSetup = true
         } label: {
             HStack(spacing: 10) {
@@ -435,8 +452,9 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("MODE").font(.caption).foregroundStyle(.secondary)
-                    VStack(spacing: 0) {
+                    VStack(spacing: 6) {
                         ForEach(GameModel.Mode.allCases, id: \.self) { mode in
+                            let selected = draftMode == mode
                             Button { draftMode = mode } label: {
                                 HStack(spacing: 14) {
                                     Group {
@@ -449,16 +467,18 @@ struct ContentView: View {
                                     }.frame(width: 24).accessibilityHidden(true)
                                     Text(mode.rawValue)
                                     Spacer()
-                                    if draftMode == mode {
-                                        Image(systemName: "checkmark").foregroundStyle(selectionColor)
-                                    }
                                 }
+                                .padding(.horizontal, 12)
                                 .frame(minHeight: 46)
+                                .background(.white.opacity(selected ? 0.08 : 0.02), in: RoundedRectangle(cornerRadius: 12))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 12)
+                                        .strokeBorder(selected ? selectionColor : .white.opacity(0.15), lineWidth: 2)
+                                }
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityAddTraits(draftMode == mode ? .isSelected : [])
-                            if mode != .notes { Divider() }
+                            .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
                     #if SURVIVAL_PLAYTEST
@@ -488,7 +508,7 @@ struct ContentView: View {
                     } else {
                         let music = draftMode == .notes
                         let selection = music ? $draftNoteArena : $draftArena
-                        let options = music ? GameModel.Arena.noteArenas : [.round, .piston]
+                        let options = music ? GameModel.Arena.noteArenas : [.round, .piston, .spinner]
                         Text("ARENA").font(.caption).foregroundStyle(.secondary).padding(.top, 8)
                         HStack(spacing: 12) {
                             ForEach(options, id: \.self) { option in
@@ -525,7 +545,7 @@ struct ContentView: View {
         .tint(selectionColor)
         .preferredColorScheme(.dark)
         .presentationBackground(Color(uiColor: C.background))
-        .presentationDetents([.height(480), .large])
+        .presentationDetents([.height(480), .large], selection: $setupDetent)
         .presentationDragIndicator(.visible)
     }
 
@@ -689,7 +709,7 @@ struct ContentView: View {
             VStack(spacing: 18) {
                 Text("Game paused").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Button("Resume", action: arena.resumeRun)
-                    .buttonStyle(PopupButtonStyle(border: .pink))
+                    .buttonStyle(PopupButtonStyle(border: .clear))
                 Button("End Game and Reset", role: .destructive, action: arena.reset)
                     .buttonStyle(PopupButtonStyle(border: .red))
             }
@@ -764,6 +784,9 @@ struct SettingsView: View {
                     Section(model.arenaType.rawValue) {
                         switch model.arenaType {
                         case .octagon, .circle, .square: EmptyView()
+                        case .spinner:
+                            control("Size", $draft.spinnerSize, NoteSettings.sizeRange, step: 5, unit: "%")
+                            control("Rotation speed", $draft.spinnerSpeed, NoteSettings.speedRange, step: 5, unit: "%")
                         case .round:
                             control("Swing duration", $draft.swingDuration, 0.8...4, step: 0.1, unit: "s")
                             control("Swing angle", degrees($draft.swingAngle), 25...50, step: 1, unit: "°")

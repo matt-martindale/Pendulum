@@ -32,6 +32,7 @@ struct NoteSettings: Equatable {
 final class GameModel: ObservableObject {
     enum Arena: String, CaseIterable {
         static let noteArenas: [Arena] = [.octagon, .circle, .square]
+        case spinner = "Spinning S"
         case circle = "Circle"
         case square = "Square"
         case octagon = "Octagon"
@@ -70,7 +71,8 @@ final class GameModel: ObservableObject {
     static let noteRange = 1...64
     var arenaType: Arena {
         if mode == .notes { return noteArena }
-        return mode == .survival ? currentLevel.arenaType : manualArena
+        if mode == .survival { return currentLevel.arenaType }
+        return manualArena
     }
     @Published private(set) var survivalLevel = 1
     let survivalLevels = SurvivalLevel.levels
@@ -94,7 +96,8 @@ final class GameModel: ObservableObject {
     @Published var sound: Bool { didSet { UserDefaults.standard.set(sound, forKey: "sound") } }
     @Published var haptics: Bool { didSet { UserDefaults.standard.set(haptics, forKey: "haptics") } }
     private static func configurationKey(for arena: Arena) -> String {
-        arena == .round ? "gameConfiguration" : "gameConfiguration.squarePiston"
+        if arena == .spinner { return "gameConfiguration.spinner" }
+        return arena == .round ? "gameConfiguration" : "gameConfiguration.squarePiston"
     }
     private static func savedConfiguration(for arena: Arena) -> GameConfiguration {
         guard let data = UserDefaults.standard.data(forKey: configurationKey(for: arena)),
@@ -150,6 +153,7 @@ final class GameModel: ObservableObject {
     #endif
     private var recordSuffix: String {
         let configurationSuffix = configuration.recordKey == GameConfiguration.originalRecordKey ? "" : "." + configuration.recordKey
+        if manualArena == .spinner { return ".spinner" + configurationSuffix }
         return manualArena == .piston ? ".squarePiston" + configurationSuffix : configurationSuffix
     }
     func selectArena(_ arena: Arena) {

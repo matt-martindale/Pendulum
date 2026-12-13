@@ -9,7 +9,7 @@ typealias C = GameConfiguration
 final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private weak var model: GameModel?
     private var config: GameConfiguration
-    private var crusher: NoteCrusher?
+    private var crusher: SpinningCrusher?
     private var beforePhysics: [Int: CGPoint] = [:]
     private var border: NoteBorder?
     private let arenaLayer = SKNode()
@@ -91,10 +91,14 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         preparation.enter()
         SKTexture.preload(Self.ballTextures) { [preparation] in preparation.leave() }
         if let model, model.mode == .notes {
-            crusher = NoteCrusher(center: C.center, scale: CGFloat(model.noteSettings.sizePercent / 100))
-            updateNoteSpeed(model.noteSettings.speedPercent)
+            crusher = SpinningCrusher(center: C.center, scale: CGFloat(model.noteSettings.sizePercent / 100))
+            updateCrusherSpeed(model.noteSettings.speedPercent)
             crushAudio.prepare(in: preparation)
             border = NoteBorder(arena: arenaType, box: square, count: model.noteCount, group: preparation)
+        } else if arenaType == .spinner {
+            crusher = SpinningCrusher(center: C.center, scale: CGFloat(config.spinnerSize / 100))
+            updateCrusherSpeed(config.spinnerSpeed)
+            crushAudio.prepare(in: preparation)
         } else {
             for sound in [crushAudio, hammerAudio, whooshAudio] { sound.prepare(in: preparation) }
         }
@@ -125,7 +129,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private func finishPreparing() {
         guard view != nil, let model, model.arenaType == arenaType,
               model.arenaConfiguration == config, model.arenaObstacles == obstacles else { return }
-        guard crushAudio.isPrepared, border?.ready ?? (hammerAudio.isPrepared && whooshAudio.isPrepared) else {
+        guard crushAudio.isPrepared, border?.ready ?? (arenaType == .spinner || (hammerAudio.isPrepared && whooshAudio.isPrepared)) else {
             model.audioPreparationFailed = true
             return
         }
@@ -189,6 +193,32 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         pistonRod.position = CGPoint(x: C.center.x, y: rodBase)
         pistonRod.size = CGSize(width: 15, height: max(0, pistonCeiling - rodBase))
     }
+    private var spinnerFloorY: CGFloat {
+        C.center.y - config.arenaRadius * C.spinnerFloorRatio
+    }
+
+    private func setupSpinnerFloor() {
+        let radius = config.arenaRadius
+        let halfAngle = acos(C.spinnerFloorRatio)
+        let halfWidth = radius * sin(halfAngle)
+        let cap = CGMutablePath()
+        cap.addArc(center: C.center, radius: radius, startAngle: -.pi / 2 - halfAngle,
+                   endAngle: -.pi / 2 + halfAngle, clockwise: false)
+        cap.closeSubpath()
+        let platform = SKShapeNode(path: cap)
+        platform.fillColor = C.outline.withAlphaComponent(0.16)
+        platform.strokeColor = C.outline
+        platform.lineWidth = 2
+        platform.zPosition = -2
+        let edge = SKPhysicsBody(edgeFrom: CGPoint(x: C.center.x - halfWidth, y: spinnerFloorY),
+                                 to: CGPoint(x: C.center.x + halfWidth, y: spinnerFloorY))
+        edge.categoryBitMask = PhysicsCategory.wall
+        edge.restitution = 1
+        edge.friction = 0
+        platform.physicsBody = edge
+        arenaLayer.addChild(platform)
+    }
+
     private func setupArena() {
         let ring = SKShapeNode(circleOfRadius: config.arenaRadius)
         ring.position = C.center; ring.strokeColor = C.outline; ring.lineWidth = 2; ring.glowWidth = 2
@@ -197,6 +227,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         ring.physicsBody = SKPhysicsBody(edgeLoopFrom: CGPath(ellipseIn: CGRect(x: -config.arenaRadius,y: -config.arenaRadius,width: config.arenaRadius*2,height: config.arenaRadius*2), transform: nil))
         ring.physicsBody?.categoryBitMask = PhysicsCategory.wall; ring.physicsBody?.restitution = 1; ring.physicsBody?.friction = 0
         arenaLayer.addChild(ring)
+        if arenaType == .spinner, let crusher {
+            setupSpinnerFloor()
+            arenaLayer.addChild(crusher.node)
+            return
+        }
         // The inner face of each stationary paddle lies on the ray that the blade edge reaches at its endpoint.
         for side: CGFloat in [-1, 1] {
             let a = side * (config.swingAngle + config.bladeHalfAngle)
@@ -291,25 +326,33 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         addChild(ball)
         balls[id] = ball
     }
-    func updateNoteSpeed(_ percent: Double) {
+    func updateCrusherSpeed(_ percent: Double) {
         crusher?.speed = 1.25 * CGFloat(percent / 100)
     }
 
-    private func splitNoteBall(at point: CGPoint) {
+    private func splitCrusherBall(at point: CGPoint, limit: Int) {
         guard let crusher else { return }
         let inner = max(112, crusher.outerRadius + config.ballRadius + 5)
         let outer = max(148, inner + 2 * config.ballRadius + 4)
         // Two rings outside the arms leave room to eject even during simultaneous crushes.
         let axis = atan2(point.y - C.center.y, point.x - C.center.x)
-        for direction in [axis, axis + .pi] where balls.count < GameModel.noteBallLimit {
+        for direction in [axis, axis + .pi] where balls.count < limit {
             for slot in 0..<80 {
-                let angle = direction + CGFloat(slot % 40) * .pi / 20
+                var angle = direction + CGFloat(slot % 40) * .pi / 20
                 let distance = slot < 40 ? inner : outer
+                if arenaType == .spinner && C.center.y + distance * sin(angle) < spinnerFloorY + config.ballRadius + 1 {
+                    // Mirror blocked launch positions to keep both replacements inside the arena.
+                    angle = -angle
+                }
                 let origin = CGPoint(x: C.center.x + distance * cos(angle),
                                      y: C.center.y + distance * sin(angle))
-                guard balls.values.allSatisfy({ hypot($0.position.x - origin.x, $0.position.y - origin.y) > 2 * config.ballRadius }) else { continue }
+                // Dense fills can occupy both rings. Let SpriteKit separate the last candidate.
+                if slot < 79 && balls.values.contains(where: {
+                    let dx = $0.position.x - origin.x, dy = $0.position.y - origin.y
+                    return dx * dx + dy * dy < 4 * config.ballRadius * config.ballRadius
+                }) { continue }
                 let launch = angle + CGFloat.random(in: -0.7...0.7)
-                spawn(at: origin, velocity: CGVector(dx: cos(launch), dy: sin(launch)))
+                spawn(at: origin, velocity: CGVector(dx: 150 * cos(launch), dy: 150 * sin(launch)))
                 break
             }
         }
@@ -396,14 +439,15 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         return CGPoint(x: point.x, y: point.y + (point.y < C.center.y ? -gap : gap))
     }
     private func valid(_ p: CGPoint) -> Bool {
-        if border != nil {
+        guard !obstaclePlacementMasks.contains(where: { $0.contains(p) }) else { return false }
+        if let crusher {
             let inset = config.ballRadius + 1
+            if arenaType == .spinner && p.y < spinnerFloorY + inset { return false }
             let bounds = square.insetBy(dx: inset, dy: inset)
-            guard crusher?.allows(p, ballRadius: config.ballRadius) == true,
+            guard crusher.allows(p, ballRadius: config.ballRadius),
                   path(arenaType.noteVertices(in: bounds)).contains(p) else { return false }
             return balls.values.allSatisfy { hypot(p.x - $0.position.x, p.y - $0.position.y) > 2 * config.ballRadius }
         }
-        guard !obstaclePlacementMasks.contains(where: { $0.contains(p) }) else { return false }
         if arenaType == .piston {
             let radius = config.ballRadius
             guard square.insetBy(dx: radius, dy: radius).contains(p), slopeClearance(p, inset: radius).gap >= 0 else { return false }
@@ -444,7 +488,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         guard canPlaceBall, valid(point) else { return }
         let gain = isDrag ? min(3, 210 / distance) : 0
         // A diagonal tap from the center would bounce between two parallel faces forever.
-        let tapVelocity = border == nil ? config.initialVelocity : CGVector(dx: 3, dy: 7)
+        let tapVelocity = crusher == nil ? config.initialVelocity : CGVector(dx: 3, dy: 7)
         let velocity = isDrag ? CGVector(dx: pull.dx * gain, dy: pull.dy * gain) : tapVelocity
         spawn(at: point, velocity: velocity)
         beginRun()
@@ -487,6 +531,15 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let slots = colors.indices.shuffled()
         let spacing = arenaType == .piston ? square.width / 7 : config.ballRadius * 2 + 4
         for slot in slots {
+            if let crusher {
+                let angle = CGFloat(slot) * 2 * .pi / CGFloat(colors.count)
+                let distance = (crusher.outerRadius + config.arenaRadius) / 2
+                let origin = CGPoint(x: C.center.x + distance * cos(angle), y: C.center.y + distance * sin(angle))
+                let spread = CGFloat.pi * 5 / 12  // Up to 75° either side of straight outward.
+                let launch = angle + CGFloat.random(in: -spread...spread)
+                spawn(at: origin, velocity: CGVector(dx: 150 * cos(launch), dy: 150 * sin(launch)))
+                continue
+            }
             let offset = CGFloat(slot) - CGFloat(colors.count - 1) / 2
             let startY = arenaType == .piston ? C.center.y : config.pivot.y + config.bladeLength + config.ballRadius + 14
             let point = CGPoint(x: C.center.x + offset * spacing, y: startY)
@@ -521,6 +574,15 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
         let pistonProgress = (raisedFace - pistonHead.position.y) / pistonTravel
         config = next
+        let spinnerResized = arenaType == .spinner && old.spinnerSize != next.spinnerSize
+        if spinnerResized, let previous = crusher {
+            let replacement = SpinningCrusher(center: C.center, scale: CGFloat(next.spinnerSize / 100))
+            replacement.rotate(to: previous.angle)
+            previous.node.removeFromParent()
+            arenaLayer.addChild(replacement.node)
+            crusher = replacement
+        }
+        if arenaType == .spinner { updateCrusherSpeed(next.spinnerSpeed) }
         physicsWorld.gravity = CGVector(dx: 0, dy: next.effectiveGravity)
         if reshape {
             arenaLayer.removeAllChildren()
@@ -539,7 +601,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 ball.size = CGSize(width: next.ballRadius * 4, height: next.ballRadius * 4)
                 ball.physicsBody = makeBallBody()
             }
-            if reshape || resize {
+            if reshape || resize || spinnerResized {
                 ball.position = adjustedPosition(ball.position)
             }
             ball.physicsBody?.restitution = next.restitution
@@ -575,6 +637,15 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
 
     private func adjustedPosition(_ point: CGPoint) -> CGPoint {
+        if let crusher {
+            let angle = atan2(point.y - C.center.y, point.x - C.center.x)
+            let distance = hypot(point.x - C.center.x, point.y - C.center.y)
+            let safe = crusher.allows(point, ballRadius: config.ballRadius) ? distance : crusher.outerRadius + config.ballRadius + 2
+            let r = min(safe, config.arenaRadius - config.ballRadius - 1)
+            let y = C.center.y + r * sin(angle)
+            return CGPoint(x: C.center.x + r * cos(angle),
+                           y: arenaType == .spinner ? max(y, spinnerFloorY + config.ballRadius + 1) : y)
+        }
         guard !valid(point) else { return point }
         let inset = config.ballRadius + 0.5
         if arenaType == .piston {
@@ -821,7 +892,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                         ball.physicsBody = nil
                     } else if position != ball.position || velocity != body.velocity {
                         ball.position = position
-                        body.velocity = constantSpeedVelocity(velocity)
+                        body.velocity = config.gravityEnabled ? velocity : constantSpeedVelocity(velocity)
                     }
                 }
             }
@@ -950,7 +1021,14 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let centerClearance = (C.center.y - config.pivot.y) * paddleY
         var escaped = false
 
-        for side: CGFloat in [-1, 1] {
+        // Recover balls pushed through the platform by a crowded fill.
+        if arenaType == .spinner && position.y < spinnerFloorY {
+            position.y = spinnerFloorY + inset
+            velocity.dy = abs(velocity.dy)
+            escaped = true
+        }
+
+        for side: CGFloat in [-1, 1] where arenaType == .round {
             let nx = -side * paddleX
             let clearance = (position.x - config.pivot.x) * nx + (position.y - config.pivot.y) * paddleY
             guard clearance < 0 else { continue }
@@ -1058,8 +1136,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             n.physicsBody=nil; n.zPosition=4
             n.run(squishAction)
             if firstCrush==nil { firstCrush=elapsed }
-            if mode == .notes {
-                splitNoteBall(at: n.position)
+            if mode == .notes || (mode == .arenaFill && arenaType == .spinner) {
+                let limit = mode == .notes ? GameModel.noteBallLimit : config.maximumBalls
+                splitCrusherBall(at: n.position, limit: limit)
             } else if mode == .arenaFill {
                 if arenaType == .piston {
                     spawnFromPistonCorners()
@@ -1232,7 +1311,7 @@ extension GameModel.Arena {
         switch self {
         case .square: sides = 4
         case .octagon: sides = 8
-        case .circle: sides = 128 // Keep chord error below 0.06 scene points.
+        case .circle, .spinner: sides = 128 // Keep chord error below 0.06 scene points.
         case .round, .piston: preconditionFailure("Expected a Note Hunt arena")
         }
         let halfAngle = CGFloat.pi / CGFloat(sides)
@@ -1343,7 +1422,7 @@ private final class NoteBorder {
 
 // Two mirrored S curves rotate around the same pin. The collision segments
 // use the same centerline as the luminous strokes, including their round tips.
-private final class NoteCrusher {
+private final class SpinningCrusher {
     let node = SKNode()
     private let arms = [SKNode(), SKNode()]
     private let points: [CGPoint]
@@ -1351,7 +1430,7 @@ private final class NoteCrusher {
     private let hubRadius: CGFloat
     let outerRadius: CGFloat
     var speed: CGFloat = 1.25
-    private var angle: CGFloat = 0
+    private(set) var angle: CGFloat = 0
     private let start = -CGFloat.pi / 3
 
     init(center: CGPoint, scale: CGFloat = 1) {

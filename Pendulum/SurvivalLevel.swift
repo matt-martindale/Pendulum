@@ -8,6 +8,7 @@ final class SurvivalLevel {
         .pendulum(seconds: 10, swingDuration: 1, swingAngleDegrees: 35),
         .piston(seconds: 15, descentTime: 0.65, returnTime: 1.2),
         .pendulum(seconds: 25, swingDuration: 1.2, swingAngleDegrees: 35, bladeLength: 155),
+        .spinner(seconds: 25, sizePercent: 100, speedPercent: 100),
         .piston(seconds: 25, descentTime: 0.78, returnTime: 1.44),
         .pendulum(seconds: 10, swingDuration: 1, swingAngleDegrees: 38, bladeLength: 155),
         .piston(seconds: 10, descentTime: 0.65, returnTime: 1.2),
@@ -62,6 +63,25 @@ final class SurvivalLevel {
         arena.zeroGravityLaunchSpeed = speed
         arena.restitution = restitution
         return arena
+    }
+
+    // Size and rotation speed are percentages of the standard Spinning S.
+    private static func spinner(
+        seconds: TimeInterval,
+        sizePercent: Double = 100,
+        speedPercent: Double = 100,
+        ballSize: CGFloat = 7,
+        ballSpeed: CGFloat = 120,
+        gravity: CGFloat = 0,
+        restitution: CGFloat = 0.94,
+        arenaRadius: CGFloat = 184,
+        obstacles: [ArenaObstacle] = []
+    ) -> SurvivalLevel {
+        var arena = physics(size: ballSize, speed: ballSpeed, gravity: gravity, restitution: restitution)
+        arena.arenaRadius = arenaRadius
+        arena.spinnerSize = sizePercent
+        arena.spinnerSpeed = speedPercent
+        return SurvivalLevel(seconds: seconds, arenaType: .spinner, arena: arena, obstacles: obstacles)
     }
 
     private static func pendulum(

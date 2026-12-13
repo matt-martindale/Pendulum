@@ -55,6 +55,9 @@ struct GameConfiguration: Codable, Equatable {
 
     var corners = Corners()
     var piston = Piston(swingDuration: 1.5)
+    static let spinnerFloorRatio: CGFloat = 0.8
+    var spinnerSize = 100.0
+    var spinnerSpeed = 100.0
     var arenaRadius: CGFloat = 184
     var ballRadius: CGFloat = 7
     var hubRadius: CGFloat = 25
@@ -89,6 +92,8 @@ struct GameConfiguration: Codable, Equatable {
     // Older configurations used the pendulum timing for both arenas.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        spinnerSize = try c.decodeIfPresent(Double.self, forKey: .spinnerSize) ?? 100
+        spinnerSpeed = try c.decodeIfPresent(Double.self, forKey: .spinnerSpeed) ?? 100
         arenaRadius = try c.decode(CGFloat.self, forKey: .arenaRadius)
         ballRadius = try c.decode(CGFloat.self, forKey: .ballRadius)
         hubRadius = try c.decode(CGFloat.self, forKey: .hubRadius)
@@ -107,6 +112,9 @@ struct GameConfiguration: Codable, Equatable {
     var recordKey: String {
         let values: [Double] = [Double(arenaRadius), Double(ballRadius), Double(hubRadius), swingDuration, Double(swingAngle), Double(bladeLength), Double(bladeHalfAngle), Double(effectiveGravity), Double(restitution), Double(maximumBalls)]
         var base = values.map { String($0) }.joined(separator: "|")
+        if spinnerSize != 100 || spinnerSpeed != 100 {
+            base += "|spinner|\(spinnerSize)|\(spinnerSpeed)"
+        }
         if piston != Piston(swingDuration: swingDuration) {
             base += "|piston|\(piston.descent)|\(piston.returnTime)|\(piston.widthPercent)|\(piston.thickness)"
         }
