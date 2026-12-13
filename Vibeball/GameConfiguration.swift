@@ -139,6 +139,13 @@ struct GameConfiguration: Codable, Equatable {
     static let center = CGPoint(x: 200, y: 220)
     static let palette: [UIColor] = [.systemPink, .systemPurple, .systemCyan, .systemGreen, .systemOrange]
     static let survivorPalette = palette + [.systemYellow]
+
+    static func survivalBallColor(level: Int) -> UIColor {
+        // Golden-angle spacing keeps adjacent levels distinct, independent of catalog size.
+        let hue = (0.97 + CGFloat(level - 1) * 0.38196601125).truncatingRemainder(dividingBy: 1)
+        let saturation: CGFloat = level.isMultiple(of: 2) ? 0.62 : 0.82
+        return UIColor(hue: hue, saturation: saturation, brightness: 1, alpha: 1)
+    }
     static let outline = UIColor(red: 0.88, green: 0.90, blue: 0.96, alpha: 1)
     static let background = UIColor(red: 0.075, green: 0.087, blue: 0.135, alpha: 1)
 }

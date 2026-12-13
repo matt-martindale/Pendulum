@@ -12,7 +12,15 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private weak var model: GameModel?
     private var config: GameConfiguration
     private var crusher: SpinningCrusher?
-    private var belowSpinnerSince: [Int: TimeInterval] = [:]
+    private struct LandingStreak {
+        let anchorX: CGFloat
+        var count = 1
+        var airborne = false
+    }
+    private weak var floorBody: SKPhysicsBody?
+    private var floorContacts: Set<Int> = []
+    private var landings: [Int: LandingStreak] = [:]
+    private var lowBounceSince: [Int: TimeInterval] = [:]
     private var beforePhysics: [Int: CGPoint] = [:]
     private var border: NoteBorder?
     private let arenaLayer = SKNode()
@@ -67,6 +75,15 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private var lastPublish: Double = 0
     private var lastFeedback: Double = -10
     private var preparedBall: SKSpriteNode?
+    private var levelTexture: (level: Int, texture: SKTexture)?
+    private var firstBallTexture: SKTexture {
+        guard let model, model.mode == .survival else { return Self.ballTextures[0] }
+        let level = model.survivalLevel
+        if let levelTexture, levelTexture.level == level { return levelTexture.texture }
+        let texture = Self.makeBallTexture(color: C.survivalBallColor(level: level))
+        levelTexture = (level, texture)
+        return texture
+    }
     private static let ballTextures = C.survivorPalette.map { makeBallTexture(color: $0) }
     private let preparation = DispatchGroup()
     private var firstFrameComplete = false
@@ -102,7 +119,8 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         guard !configured else { return }; configured = true
         // Load in parallel with scene attachment, even when playback is muted.
         preparation.enter()
-        SKTexture.preload(Self.ballTextures) { [preparation] in preparation.leave() }
+        let textures = model?.mode == .survival ? [firstBallTexture] : Self.ballTextures
+        SKTexture.preload(textures) { [preparation] in preparation.leave() }
         if let model, model.mode == .notes {
             crusher = SpinningCrusher(center: C.center, scale: CGFloat(model.noteSettings.sizePercent / 100), baseGlow: 5)
             updateCrusherSpeed(model.noteSettings.speedPercent)
@@ -135,7 +153,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         launchGuide.lineWidth = 2
         launchGuide.isHidden = true
         addChild(launchGuide)
-        preparedBall = makeBall(texture: Self.ballTextures[0])
+        preparedBall = makeBall(texture: firstBallTexture)
     }
     override func didFinishUpdate() {
         // SpriteKit has now stepped the configured physics world at least once.
@@ -187,6 +205,8 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         wall.categoryBitMask = PhysicsCategory.wall
         wall.restitution = 1
         wall.friction = 0
+        wall.contactTestBitMask = PhysicsCategory.ball
+        floorBody = wall
         frame.physicsBody = wall
         arenaLayer.addChild(frame)
 
@@ -241,6 +261,8 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         edge.categoryBitMask = PhysicsCategory.wall
         edge.restitution = 1
         edge.friction = 0
+        edge.contactTestBitMask = PhysicsCategory.ball
+        floorBody = edge
         platform.physicsBody = edge
         arenaLayer.addChild(platform)
     }
@@ -385,8 +407,16 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let id = nextID; nextID += 1
         let textures = Self.ballTextures
         let paletteCount = model?.mode == .lastBallStanding ? textures.count : C.palette.count
-        let ball = (id == 0 ? preparedBall : nil) ?? makeBall(texture: textures[id % paletteCount])
-        if id == 0 { preparedBall = nil }
+        let ball: SKSpriteNode
+        if id == 0 {
+            // A level or mode change can reuse a scene with identical physics.
+            let texture = firstBallTexture
+            ball = preparedBall ?? makeBall(texture: texture)
+            ball.texture = texture
+            preparedBall = nil
+        } else {
+            ball = makeBall(texture: textures[id % paletteCount])
+        }
         ball.position = p
         ball.name = "ball\(id)"
         ball.physicsBody?.velocity = config.gravityEnabled ? velocity : constantSpeedVelocity(velocity)
@@ -687,6 +717,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     // Settings suspends playback. Keep the scene, ball identities and run clock intact.
     func updatePhysics(_ next: GameConfiguration) {
         let old = config
+        if old.gravityEnabled != next.gravityEnabled || old.ballRadius != next.ballRadius || old.arenaRadius != next.arenaRadius {
+            resetBounceTracking()
+        }
         let resize = old.ballRadius != next.ballRadius
         let pistonResized = old.corners != next.corners || old.piston.widthPercent != next.piston.widthPercent || old.piston.thickness != next.piston.thickness
         let reshape = old.arenaRadius != next.arenaRadius || (arenaType == .piston ? pistonResized : (
@@ -887,7 +920,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     func reset() {
         clearLaunchGuide()
         for b in children where b.name?.hasPrefix("ball") == true { b.removeFromParent() }; balls.removeAll(); pending.removeAll(); nextID=0; elapsed=0; clock=0; lastTime=nil; firstCrush=nil; lastPublish=0; lastFeedback = -10; bladeAngle=0; blade.zRotation=0
-        belowSpinnerSince.removeAll()
+        resetBounceTracking()
         border?.reset()
         crusher?.rotate()
         stopHum()
@@ -898,7 +931,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         if arenaType == .piston { positionPiston(face: raisedFace) }
         lastWhooshImpact = nil
         particleLayer.removeAllChildren()
-        preparedBall = makeBall(texture: Self.ballTextures[0])
+        preparedBall = makeBall(texture: firstBallTexture)
         model?.survivingColor = nil
         model?.showingSurvivorLoss = false
         accumulatedActiveTime=0; activeRunStart=nil; prepareHaptics()
@@ -1153,7 +1186,15 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             return
         }
         let node = contact.bodyA.categoryBitMask == PhysicsCategory.ball ? contact.bodyA.node : contact.bodyB.categoryBitMask == PhysicsCategory.ball ? contact.bodyB.node : nil
-        if let n=node, let name=n.name, let id=Int(name.dropFirst(4)), pinched(n.position) { pending.insert(id) }
+        guard let node, let name = node.name, let id = Int(name.dropFirst(4)) else { return }
+        if pinched(node.position) { pending.insert(id); return }
+        guard config.gravityEnabled, let floorBody,
+              contact.bodyA === floorBody || contact.bodyB === floorBody else { return }
+        // Fast impacts can report contact points several points above the flat floor.
+        let flatFloor = contact.contactPoint.y < C.center.y && abs(contact.contactNormal.dy) > 0.99
+        if arenaType == .vortex || flatFloor {
+            floorContacts.insert(id)
+        }
     }
     private func contain(_ ball: SKSpriteNode, body: SKPhysicsBody, paddleX: CGFloat, paddleY: CGFloat) {
         if arenaType == .piston {
@@ -1236,29 +1277,73 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             body.velocity = velocity
         }
     }
-    // Gravity can drain enough energy that a ball never reaches the arms again.
-    // Only redirect a floor rebound after an extended stay below the spinner.
+    private func resetBounceTracking() {
+        lowBounceSince.removeAll()
+        floorContacts.removeAll()
+        landings.removeAll()
+    }
+
+    // Wait for SpriteKit to resolve the collision before redirecting the rebound.
+    private func checkRepeatedLanding(_ id: Int, at p: CGPoint, body: SKPhysicsBody) {
+        guard floorContacts.contains(id) else {
+            if landings[id]?.airborne == false {
+                let floor = arenaType == .piston ? square.minY : config.spinnerFloorY(at: p.x)
+                if p.y > floor + config.ballRadius + 3 { landings[id]?.airborne = true }
+            }
+            return
+        }
+        let velocity = body.velocity
+        guard velocity.dy > 0 else { return }
+        guard var streak = landings[id], abs(p.x - streak.anchorX) <= 12 else {
+            landings[id] = LandingStreak(anchorX: p.x)
+            return
+        }
+        guard streak.airborne else { return }
+        streak.count += 1
+        streak.airborne = false
+        if streak.count < 3 {
+            landings[id] = streak
+            return
+        }
+        landings[id] = nil
+        let speed = hypot(velocity.dx, velocity.dy)
+        let angle = CGFloat.random(in: 15...30) * .pi / 180
+        let inward: CGFloat = p.x < C.center.x ? 1 : -1
+        body.velocity = CGVector(dx: inward * speed * sin(angle), dy: speed * cos(angle))
+    }
+
+    // Restore energy separately for balls that no longer bounce high enough.
     private func checkLowBounce(_ id: Int, at p: CGPoint, body: SKPhysicsBody, reach: CGFloat) {
         guard config.gravityEnabled, p.y < C.center.y - reach else {
-            belowSpinnerSince[id] = nil
+            lowBounceSince[id] = nil
             return
         }
-        guard let since = belowSpinnerSince[id] else {
-            belowSpinnerSince[id] = elapsed
+        guard let since = lowBounceSince[id] else {
+            lowBounceSince[id] = elapsed
             return
         }
-        guard elapsed - since >= 1.5,
-              p.y <= config.spinnerFloorY(at: p.x) + config.ballRadius + 3 else { return }
-        // Aim for the hub using SpriteKit's gravity scale of 150 scene points per meter.
+        guard elapsed - since >= 1.5 else { return }
+        let radius = config.ballRadius
+        if arenaType == .piston {
+            // Include sloped corners, but don't launch into a low piston head.
+            guard p.y <= square.minY + radius + 3 || slopeClearance(p, inset: radius).gap <= 3 else { return }
+            if abs(p.x - C.center.x) <= pistonHalfWidth + radius,
+               pistonHead.position.y <= p.y + 2 * radius { return }
+        } else {
+            guard p.y <= config.spinnerFloorY(at: p.x) + radius + 3 else { return }
+        }
+        // Aim for the arena center using SpriteKit's gravity scale of 150 scene points per meter.
         let height = C.center.y - p.y
         let acceleration = abs(config.effectiveGravity) * 150
         let riseTime = sqrt(2 * height / max(1, acceleration))
+        landings[id] = nil
         body.isResting = false
         body.velocity = CGVector(dx: (C.center.x - p.x) / riseTime, dy: 2 * height / riseTime)
-        belowSpinnerSince[id] = nil
+        lowBounceSince[id] = nil
     }
 
     override func didSimulatePhysics() {
+        defer { floorContacts.removeAll(keepingCapacity: true) }
         guard model?.phase == .running else { pending.removeAll(); return }
         if let model, model.mode == .notes, model.litNotes == model.noteCount {
             pending.removeAll()
@@ -1292,6 +1377,13 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 continue
             }
             if border == nil { contain(ball, body: body, paddleX: paddleX, paddleY: paddleY) }
+            if config.gravityEnabled && (arenaType == .piston || arenaType == .vortex) {
+                checkRepeatedLanding(id, at: ball.position, body: body)
+            }
+            if arenaType == .piston && config.gravityEnabled {
+                // The piston sweeps the full height, so use the bottom quarter as the low zone.
+                checkLowBounce(id, at: ball.position, body: body, reach: config.arenaRadius / 2)
+            }
             if arenaType == .piston, pistonRiders.contains(id) {
                 let offset = ball.position.x - C.center.x
                 if abs(offset) >= pistonHalfWidth + config.ballRadius, offset * body.velocity.dx > 0 {
@@ -1327,10 +1419,16 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         var pickedBallWasCrushed = false
         let isLastBallStanding = mode == .lastBallStanding
         let pickedID = model?.survivorPick?.rawValue
-        let palette = isLastBallStanding ? C.survivorPalette : C.palette
+        let palette: [UIColor]
+        if let model, mode == .survival {
+            palette = [C.survivalBallColor(level: model.survivalLevel)]
+        } else {
+            palette = isLastBallStanding ? C.survivorPalette : C.palette
+        }
         for id in ids {
             guard balls.count<config.maximumBalls, let n=balls.removeValue(forKey:id) else { continue }
-            belowSpinnerSince[id] = nil
+            lowBounceSince[id] = nil
+            landings[id] = nil
             crushCount += 1
             if isLastBallStanding, id == pickedID { pickedBallWasCrushed = true }
             emitParticles(at: n.position, color: palette[id % palette.count],
