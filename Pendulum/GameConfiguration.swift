@@ -56,6 +56,14 @@ struct GameConfiguration: Codable, Equatable {
     var corners = Corners()
     var piston = Piston(swingDuration: 1.5)
     static let spinnerFloorRatio: CGFloat = 0.8
+    static let spinnerFloorDepth: CGFloat = 0.07
+
+    func spinnerFloorY(at x: CGFloat) -> CGFloat {
+        let halfWidth = arenaRadius * sqrt(1 - Self.spinnerFloorRatio * Self.spinnerFloorRatio)
+        let t = min(1, abs(x - Self.center.x) / halfWidth)
+        return Self.center.y - arenaRadius * (Self.spinnerFloorRatio + Self.spinnerFloorDepth * (1 - t * t))
+    }
+
     var spinnerSize = 100.0
     var spinnerSpeed = 100.0
     var arenaRadius: CGFloat = 184

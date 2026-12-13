@@ -78,7 +78,8 @@ private struct ArenaPreview: Shape {
                 let y = side / 2 * C.spinnerFloorRatio
                 let x = sqrt(side * side / 4 - y * y)
                 path.move(to: CGPoint(x: box.midX - x, y: box.midY + y))
-                path.addLine(to: CGPoint(x: box.midX + x, y: box.midY + y))
+                path.addQuadCurve(to: CGPoint(x: box.midX + x, y: box.midY + y),
+                                  control: CGPoint(x: box.midX, y: box.midY + y + side * C.spinnerFloorDepth))
             }
             let r = side * 0.115
             for sign: CGFloat in [-1, 1] {
@@ -99,9 +100,9 @@ private struct ArenaPreview: Shape {
                                        width: side * 0.13, height: side * 0.13))
         case .piston:
             path.addRect(box)
-            path.addRect(CGRect(x: box.minX, y: box.maxY - side * 0.3, width: side, height: side * 0.08))
-            path.move(to: CGPoint(x: box.midX, y: box.maxY - side * 0.22))
-            path.addLine(to: CGPoint(x: box.midX, y: box.maxY))
+            path.addRect(CGRect(x: box.minX, y: box.minY + side * 0.22, width: side, height: side * 0.08))
+            path.move(to: CGPoint(x: box.midX, y: box.minY + side * 0.22))
+            path.addLine(to: CGPoint(x: box.midX, y: box.minY))
         }
         return path
     }
@@ -509,7 +510,6 @@ struct ContentView: View {
                         }
                     }
                     if draftMode == .survival {
-                        survivalLevelGrid
                         let level = model.survivalLevels[draftLevel - 1]
                         HStack(spacing: 14) {
                             ArenaPreview(arena: level.arenaType).stroke(lineWidth: 1.5)
@@ -520,6 +520,7 @@ struct ContentView: View {
                             }
                         }
                         .padding(.vertical, 10)
+                        survivalLevelGrid
                     } else {
                         let music = draftMode == .notes
                         let selection = music ? $draftNoteArena : $draftArena

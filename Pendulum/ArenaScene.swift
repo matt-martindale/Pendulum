@@ -12,6 +12,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private weak var model: GameModel?
     private var config: GameConfiguration
     private var crusher: SpinningCrusher?
+    private var belowSpinnerSince: [Int: TimeInterval] = [:]
     private var beforePhysics: [Int: CGPoint] = [:]
     private var border: NoteBorder?
     private let arenaLayer = SKNode()
@@ -19,6 +20,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private let obstacles: [ArenaObstacle]
     private var obstaclePlacementMasks: [CGPath] = []
     private let blade = SKShapeNode()
+    private let hubFace = SKNode()
     private let pistonHead = SKShapeNode()
     private let pistonRod = SKSpriteNode(color: C.outline, size: .zero)
     private var pistonThickness: CGFloat { config.piston.thickness }
@@ -210,10 +212,6 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         pistonRod.position = CGPoint(x: C.center.x, y: rodBase)
         pistonRod.size = CGSize(width: 15, height: max(0, pistonCeiling - rodBase))
     }
-    private var spinnerFloorY: CGFloat {
-        C.center.y - config.arenaRadius * C.spinnerFloorRatio
-    }
-
     private func setupSpinnerFloor() {
         let radius = config.arenaRadius
         let halfAngle = acos(C.spinnerFloorRatio)
@@ -221,14 +219,21 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let cap = CGMutablePath()
         cap.addArc(center: C.center, radius: radius, startAngle: -.pi / 2 - halfAngle,
                    endAngle: -.pi / 2 + halfAngle, clockwise: false)
+        // The visible surface and the collision chain share the same shallow parabola.
+        let surface = CGMutablePath()
+        for i in 0...32 {
+            let x = C.center.x + halfWidth * (1 - CGFloat(i) / 16)
+            let point = CGPoint(x: x, y: config.spinnerFloorY(at: x))
+            if i == 0 { surface.move(to: point) } else { surface.addLine(to: point) }
+            cap.addLine(to: point)
+        }
         cap.closeSubpath()
         let platform = SKShapeNode(path: cap)
         platform.fillColor = C.outline.withAlphaComponent(0.16)
         platform.strokeColor = C.outline
         platform.lineWidth = 2
         platform.zPosition = -2
-        let edge = SKPhysicsBody(edgeFrom: CGPoint(x: C.center.x - halfWidth, y: spinnerFloorY),
-                                 to: CGPoint(x: C.center.x + halfWidth, y: spinnerFloorY))
+        let edge = SKPhysicsBody(edgeChainFrom: surface)
         edge.categoryBitMask = PhysicsCategory.wall
         edge.restitution = 1
         edge.friction = 0
@@ -278,8 +283,45 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let hub = SKShapeNode(circleOfRadius: config.hubRadius); hub.position = config.pivot; hub.fillColor = C.background; hub.strokeColor = C.outline; hub.lineWidth = 1.5; hub.zPosition = 3
         hub.physicsBody = SKPhysicsBody(circleOfRadius: config.hubRadius); hub.physicsBody?.isDynamic = false; hub.physicsBody?.categoryBitMask = PhysicsCategory.wall; hub.physicsBody?.restitution = 1
         arenaLayer.addChild(hub)
-        for r: CGFloat in [15, 9] { let line = SKShapeNode(circleOfRadius:r); line.strokeColor = .gray; line.lineWidth = 1.5; hub.addChild(line) }
+        setupHubFace(radius: config.hubRadius)
     }
+
+    private func setupHubFace(radius: CGFloat) {
+        // The blade owns the rotating details. The circular collider stays fixed.
+        if hubFace.parent == nil { blade.addChild(hubFace) }
+        hubFace.removeAllChildren()
+        hubFace.zPosition = 1.2
+        hubFace.setScale(radius / 25)
+
+        let track = SKShapeNode(circleOfRadius: 17)
+        track.strokeColor = C.outline.withAlphaComponent(0.32)
+        track.lineWidth = 1.5
+        hubFace.addChild(track)
+
+        let axle = SKShapeNode(circleOfRadius: 7)
+        axle.strokeColor = C.outline.withAlphaComponent(0.75)
+        axle.fillColor = C.outline.withAlphaComponent(0.16)
+        axle.lineWidth = 1.5
+        hubFace.addChild(axle)
+
+        for turn in 1...3 {
+            let angle = CGFloat(turn) * .pi / 2
+            let bolt = SKShapeNode(circleOfRadius: 2.4)
+            bolt.position = CGPoint(x: 17 * sin(angle), y: 17 * cos(angle))
+            bolt.fillColor = C.outline
+            bolt.strokeColor = C.background
+            bolt.zPosition = 0.1
+            hubFace.addChild(bolt)
+        }
+
+        let marker = SKShapeNode(rectOf: CGSize(width: 5, height: 12), cornerRadius: 2.5)
+        marker.position.y = 16
+        marker.fillColor = .systemPink
+        marker.strokeColor = .clear
+        marker.zPosition = 0.1
+        hubFace.addChild(marker)
+    }
+
     private func setupObstacles() {
         for obstacle in obstacles {
             let outline: CGPath
@@ -361,7 +403,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             for slot in 0..<80 {
                 var angle = direction + CGFloat(slot % 40) * .pi / 20
                 let distance = slot < 40 ? inner : outer
-                if arenaType == .spinner && C.center.y + distance * sin(angle) < spinnerFloorY + config.ballRadius + 1 {
+                if arenaType == .spinner && C.center.y + distance * sin(angle) < config.spinnerFloorY(at: C.center.x + distance * cos(angle)) + config.ballRadius + 1 {
                     // Mirror blocked launch positions to keep both replacements inside the arena.
                     angle = -angle
                 }
@@ -463,7 +505,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         guard !obstaclePlacementMasks.contains(where: { $0.contains(p) }) else { return false }
         if let crusher {
             let inset = config.ballRadius + 1
-            if arenaType == .spinner && p.y < spinnerFloorY + inset { return false }
+            if arenaType == .spinner && p.y < config.spinnerFloorY(at: p.x) + inset { return false }
             let bounds = square.insetBy(dx: inset, dy: inset)
             guard crusher.allows(p, ballRadius: config.ballRadius),
                   path(arenaType.noteVertices(in: bounds)).contains(p) else { return false }
@@ -699,9 +741,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             let distance = hypot(point.x - C.center.x, point.y - C.center.y)
             let safe = crusher.allows(point, ballRadius: config.ballRadius) ? distance : crusher.outerRadius + config.ballRadius + 2
             let r = min(safe, config.arenaRadius - config.ballRadius - 1)
+            let x = C.center.x + r * cos(angle)
             let y = C.center.y + r * sin(angle)
-            return CGPoint(x: C.center.x + r * cos(angle),
-                           y: arenaType == .spinner ? max(y, spinnerFloorY + config.ballRadius + 1) : y)
+            return CGPoint(x: x, y: arenaType == .spinner ? max(y, config.spinnerFloorY(at: x) + config.ballRadius + 1) : y)
         }
         guard !valid(point) else { return point }
         let inset = config.ballRadius + 0.5
@@ -796,6 +838,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     func reset() {
         clearLaunchGuide()
         for b in children where b.name?.hasPrefix("ball") == true { b.removeFromParent() }; balls.removeAll(); pending.removeAll(); nextID=0; elapsed=0; clock=0; lastTime=nil; firstCrush=nil; lastPublish=0; lastFeedback = -10; bladeAngle=0; blade.zRotation=0
+        belowSpinnerSince.removeAll()
         border?.reset()
         crusher?.rotate()
         model?.litNotes = 0
@@ -1087,8 +1130,8 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         var escaped = false
 
         // Recover balls pushed through the platform by a crowded fill.
-        if arenaType == .spinner && position.y < spinnerFloorY {
-            position.y = spinnerFloorY + inset
+        if arenaType == .spinner && position.y < config.spinnerFloorY(at: position.x) {
+            position.y = config.spinnerFloorY(at: position.x) + inset
             velocity.dy = abs(velocity.dy)
             escaped = true
         }
@@ -1131,6 +1174,28 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             body.velocity = velocity
         }
     }
+    // Gravity can drain enough energy that a ball never reaches the arms again.
+    // Only redirect a floor rebound after an extended stay below the spinner.
+    private func checkLowBounce(_ id: Int, at p: CGPoint, body: SKPhysicsBody, reach: CGFloat) {
+        guard config.gravityEnabled, p.y < C.center.y - reach else {
+            belowSpinnerSince[id] = nil
+            return
+        }
+        guard let since = belowSpinnerSince[id] else {
+            belowSpinnerSince[id] = elapsed
+            return
+        }
+        guard elapsed - since >= 1.5,
+              p.y <= config.spinnerFloorY(at: p.x) + config.ballRadius + 3 else { return }
+        // Aim for the hub using SpriteKit's gravity scale of 150 scene points per meter.
+        let height = C.center.y - p.y
+        let acceleration = abs(config.effectiveGravity) * 150
+        let riseTime = sqrt(2 * height / max(1, acceleration))
+        body.isResting = false
+        body.velocity = CGVector(dx: (C.center.x - p.x) / riseTime, dy: 2 * height / riseTime)
+        belowSpinnerSince[id] = nil
+    }
+
     override func didSimulatePhysics() {
         guard model?.phase == .running else { pending.removeAll(); return }
         if let model, model.mode == .notes, model.litNotes == model.noteCount {
@@ -1157,6 +1222,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 }
                 if position != ball.position { ball.position = position }
                 if velocity != body.velocity { body.velocity = velocity }
+                if arenaType == .spinner {
+                    checkLowBounce(id, at: position, body: body, reach: crusher.outerRadius)
+                }
             } else if pinched(ball.position) {
                 pending.insert(id)
                 continue
@@ -1194,6 +1262,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let palette = isLastBallStanding ? C.survivorPalette : C.palette
         for id in ids {
             guard balls.count<config.maximumBalls, let n=balls.removeValue(forKey:id) else { continue }
+            belowSpinnerSince[id] = nil
             crushCount += 1
             if isLastBallStanding, id == pickedID { pickedBallWasCrushed = true }
             emitParticles(at: n.position, color: palette[id % palette.count],

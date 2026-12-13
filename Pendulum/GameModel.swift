@@ -36,8 +36,8 @@ final class GameModel: ObservableObject {
         case circle = "Circle"
         case square = "Square"
         case octagon = "Octagon"
-        case round = "Round Pendulum"
-        case piston = "Square Piston"
+        case round = "Pendulum"
+        case piston = "Piston"
     }
     enum Mode: String, CaseIterable {
         case survival = "Survival"
@@ -119,7 +119,13 @@ final class GameModel: ObservableObject {
     init() {
         survivalLevels = SurvivalLevel.levels
         let d = UserDefaults.standard
-        let selectedArena = Arena(rawValue: d.string(forKey: "arenaType") ?? "") ?? .round
+        let savedArena = d.string(forKey: "arenaType") ?? ""
+        let selectedArena: Arena
+        switch savedArena {
+        case "Round Pendulum": selectedArena = .round
+        case "Square Piston": selectedArena = .piston
+        default: selectedArena = Arena(rawValue: savedArena) ?? .round
+        }
         let pistonKey = Self.configurationKey(for: .piston)
         // Existing installations already saved an arena configuration before onboarding was added.
         if d.object(forKey: "hasSeenPlacementHint") == nil {

@@ -42,17 +42,17 @@ final class SurvivalLevel {
             arenaRadius: 180, obstacles: rails),
 
         // Level 7 · 61% survived
-        .pendulum(seconds: 6, swingDuration: 1.4, swingAngleDegrees: 48,
+        .pendulum(seconds: 10, swingDuration: 1.4, swingAngleDegrees: 48,
             ballSize: 4, ballSpeed: 210, restitution: 1,
             arenaRadius: 180, hubRadius: 30, bladeHalfAngleDegrees: 14, bladeLength: 156),
 
         // Level 8 · 60% survived
-        .piston(seconds: 6, descentTime: 0.65, returnTime: 2.4,
+        .piston(seconds: 9, descentTime: 0.65, returnTime: 2.4,
             ballSize: 10, ballSpeed: 260, restitution: 1,
             sideLength: 360, headWidth: 45, headThickness: 35, cornerAngle: 30, cornerReach: 52, obstacles: sides),
 
         // Level 9 · 58% survived
-        .spinner(seconds: 8, sizePercent: 75, speedPercent: 175,
+        .spinner(seconds: 15, sizePercent: 75, speedPercent: 175,
             ballSize: 5, ballSpeed: 65, restitution: 0.95,
             arenaRadius: 190, obstacles: gate),
 
@@ -62,12 +62,12 @@ final class SurvivalLevel {
             arenaRadius: 180, hubRadius: 30, bladeHalfAngleDegrees: 18, bladeLength: 162, obstacles: funnel),
 
         // Level 11 · 56% survived
-        .piston(seconds: 13, descentTime: 1.5, returnTime: 2.9,
+        .piston(seconds: 18, descentTime: 1.5, returnTime: 2.9,
             ballSize: 9, ballSpeed: 160, restitution: 0.9,
             sideLength: 380, headWidth: 27, headThickness: 32, cornerAngle: 55, cornerReach: 46),
 
-        // Level 12 · 55% survived
-        .spinner(seconds: 20, sizePercent: 55, speedPercent: 80,
+        // Level 12 · 49% survived
+        .spinner(seconds: 23, sizePercent: 55, speedPercent: 80,
             ballSize: 6, gravity: -8, restitution: 0.8,
             arenaRadius: 166, obstacles: rails),
 
