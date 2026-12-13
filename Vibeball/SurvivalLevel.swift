@@ -167,23 +167,23 @@ final class SurvivalLevel {
             sideLength: 360, headWidth: 34, headThickness: 14, cornerAngle: 38, cornerReach: 24, obstacles: ramps),
 
         // Level 32 · 30% survived
-        .vortex(seconds: 8, sizePercent: 125, speedPercent: 145,
+        .vortex(seconds: 18, sizePercent: 125, speedPercent: 145,
             ballSize: 4, ballSpeed: 210, restitution: 0.95,
             arenaRadius: 180),
 
         // Level 33 · 29% survived
-        .pendulum(seconds: 7, swingDuration: 0.85, swingAngleDegrees: 43,
+        .pendulum(seconds: 17, swingDuration: 0.85, swingAngleDegrees: 43,
             ballSize: 9, ballSpeed: 160, restitution: 0.82,
             arenaRadius: 166, hubRadius: 23, bladeHalfAngleDegrees: 8, bladeLength: 142, obstacles: pegs),
 
         // Level 34 · 27% survived
-        .piston(seconds: 20, descentTime: 0.65, returnTime: 2.4,
+        .piston(seconds: 22, descentTime: 0.65, returnTime: 2.4,
             ballSize: 5, ballSpeed: 295, restitution: 0.95,
             sideLength: 380, headWidth: 45, headThickness: 35, cornerAngle: 30, cornerReach: 52),
 
-        // Level 35 · 26% survived
+        // Level 35
         .vortex(seconds: 16, sizePercent: 90, speedPercent: 195,
-            ballSize: 10, ballSpeed: 125, restitution: 0.65,
+            ballSize: 10, ballSpeed: 125, gravity: -8, restitution: 0.65,
             arenaRadius: 190, obstacles: rails),
 
         // Level 36 · 24% survived
