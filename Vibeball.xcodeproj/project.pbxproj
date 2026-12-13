@@ -5,296 +5,121 @@
 	};
 	objectVersion = 56;
 	objects = {
-		770E3C21BD5AAF13C2D2A3D1 = {
-			isa = PBXFileReference;
-			explicitFileType = wrapper.application;
-			includeInIndex = 0;
-			path = Vibeball.app;
-			sourceTree = BUILT_PRODUCTS_DIR;
-		};
-		BFFA5B6A06A08A8489C03DB8 = {
-			isa = PBXFileReference;
-			lastKnownFileType = sourcecode.swift;
-			path = VibeballApp.swift;
-			sourceTree = "<group>";
-		};
-		90DC82425FF4C198B3A0896A = {
-			isa = PBXFileReference;
-			lastKnownFileType = sourcecode.swift;
-			path = ArenaScene.swift;
-			sourceTree = "<group>";
-		};
-		253B1F57EC637F8FAA56F9F7 = {
-			isa = PBXFileReference;
-			lastKnownFileType = sourcecode.swift;
-			path = GameConfiguration.swift;
-			sourceTree = "<group>";
-		};
-		AF63493BB05643EC9465AF81 = {
-			isa = PBXFileReference;
-			lastKnownFileType = sourcecode.swift;
-			path = SurvivalLevel.swift;
-			sourceTree = "<group>";
-		};
-		2ECFD8C21CA374132376429C = {
-			isa = PBXFileReference;
-			lastKnownFileType = sourcecode.swift;
-			path = GameModel.swift;
-			sourceTree = "<group>";
-		};
-		42C6D7D53F82C2B5495B84AB = {
-			isa = PBXFileReference;
-			lastKnownFileType = folder.assetcatalog;
-			path = Assets.xcassets;
-			sourceTree = "<group>";
-		};
-		3EE762D60DECEA76B009B8A0 = {
-			isa = PBXFileReference;
-			lastKnownFileType = audio.wav;
-			path = pop.wav;
-			sourceTree = "<group>";
-		};
-		EFD13041D1FACB32C3ED9D28 = {
-			isa = PBXFileReference;
-			lastKnownFileType = audio.wav;
-			path = "hammer-thud.wav";
-			sourceTree = "<group>";
-		};
-		779931E14D588782C85EEFA5 = {
-			isa = PBXFileReference;
-			lastKnownFileType = audio.wav;
-			path = "soft-hammer-thud.wav";
-			sourceTree = "<group>";
-		};
-		87806E6F0F38189F5A054862 = {
-			isa = PBXFileReference;
-			lastKnownFileType = audio.wav;
-			path = whoosh.wav;
-			sourceTree = "<group>";
-		};
-		AE39CD050D167D5B55164084 = {
-			isa = PBXFileReference;
-			lastKnownFileType = sourcecode.swift;
-			path = AudioSessionManager.swift;
-			sourceTree = "<group>";
-		};
-		D0DAAC86801B7B3D8F220757 = {
-			isa = PBXGroup;
-			children = (
-				BFFA5B6A06A08A8489C03DB8,
-				90DC82425FF4C198B3A0896A,
-				253B1F57EC637F8FAA56F9F7,
-				AF63493BB05643EC9465AF81,
-				2ECFD8C21CA374132376429C,
-				42C6D7D53F82C2B5495B84AB,
-				3EE762D60DECEA76B009B8A0,
-				EFD13041D1FACB32C3ED9D28,
-				779931E14D588782C85EEFA5,
-				87806E6F0F38189F5A054862,
-				AE39CD050D167D5B55164084,
-			);
-			sourceTree = "<group>";
-			path = Vibeball;
-		};
-		AA5FCB5FA30C8485A83DFB14 = {
-			isa = PBXGroup;
-			children = (
-				770E3C21BD5AAF13C2D2A3D1,
-			);
-			sourceTree = "<group>";
-			name = Products;
-		};
-		BFBF7E02C5A18A4B027627C9 = {
-			isa = PBXGroup;
-			children = (
-				D0DAAC86801B7B3D8F220757,
-				AA5FCB5FA30C8485A83DFB14,
-			);
-			sourceTree = "<group>";
-			name = Vibeball;
-		};
-		2875CDE2830CAFB86E7AFD4E = {
-			isa = PBXBuildFile;
-			fileRef = 2ECFD8C21CA374132376429C;
-		};
-		A935BB691B6A810037D9BFD1 = {
-			isa = PBXBuildFile;
-			fileRef = BFFA5B6A06A08A8489C03DB8;
-		};
-		6BFC58083A9258F63B2353C3 = {
-			isa = PBXBuildFile;
-			fileRef = 90DC82425FF4C198B3A0896A;
-		};
-		795624C4895C59FEC099D359 = {
-			isa = PBXBuildFile;
-			fileRef = 253B1F57EC637F8FAA56F9F7;
-		};
-		B53C98B704964943AE33054F = {
-			isa = PBXBuildFile;
-			fileRef = AF63493BB05643EC9465AF81;
-		};
-		2F3B3E170C2BE6AC5105D182 = {
-			isa = PBXBuildFile;
-			fileRef = AE39CD050D167D5B55164084;
-		};
-		0C84696BEA4D8FD077BABB15 = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				2875CDE2830CAFB86E7AFD4E,
-				A935BB691B6A810037D9BFD1,
-				6BFC58083A9258F63B2353C3,
-				795624C4895C59FEC099D359,
-				B53C98B704964943AE33054F,
-				2F3B3E170C2BE6AC5105D182,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		FF0C63A17D16B5D764278BE8 = {
+
+/* Begin PBXBuildFile section */
+		20146F51CA92D3D5E2053A43 /* pop.wav in Resources */ = {isa = PBXBuildFile; fileRef = 3EE762D60DECEA76B009B8A0 /* pop.wav */; };
+		2875CDE2830CAFB86E7AFD4E /* GameModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ECFD8C21CA374132376429C /* GameModel.swift */; };
+		2F3B3E170C2BE6AC5105D182 /* AudioSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE39CD050D167D5B55164084 /* AudioSessionManager.swift */; };
+		38428867DD077AA9011BD388 /* hammer-thud.wav in Resources */ = {isa = PBXBuildFile; fileRef = EFD13041D1FACB32C3ED9D28 /* hammer-thud.wav */; };
+		4C905D97F0A66C87260219BC /* whoosh.wav in Resources */ = {isa = PBXBuildFile; fileRef = 87806E6F0F38189F5A054862 /* whoosh.wav */; };
+		518B502B29A71A042F207B2D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 42C6D7D53F82C2B5495B84AB /* Assets.xcassets */; };
+		6BFC58083A9258F63B2353C3 /* ArenaScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90DC82425FF4C198B3A0896A /* ArenaScene.swift */; };
+		795624C4895C59FEC099D359 /* GameConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 253B1F57EC637F8FAA56F9F7 /* GameConfiguration.swift */; };
+		A935BB691B6A810037D9BFD1 /* VibeballApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFFA5B6A06A08A8489C03DB8 /* VibeballApp.swift */; };
+		AF6289402B89064E26F76131 /* soft-hammer-thud.wav in Resources */ = {isa = PBXBuildFile; fileRef = 779931E14D588782C85EEFA5 /* soft-hammer-thud.wav */; };
+		B53C98B704964943AE33054F /* SurvivalLevel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF63493BB05643EC9465AF81 /* SurvivalLevel.swift */; };
+		C8A5DD6830CE61F900168A85 /* electric-hum.wav in Resources */ = {isa = PBXBuildFile; fileRef = C8A5DD6730CE61F900168A85 /* electric-hum.wav */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		253B1F57EC637F8FAA56F9F7 /* GameConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameConfiguration.swift; sourceTree = "<group>"; };
+		2ECFD8C21CA374132376429C /* GameModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameModel.swift; sourceTree = "<group>"; };
+		3EE762D60DECEA76B009B8A0 /* pop.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = pop.wav; sourceTree = "<group>"; };
+		42C6D7D53F82C2B5495B84AB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		770E3C21BD5AAF13C2D2A3D1 /* Vibeball.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Vibeball.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		779931E14D588782C85EEFA5 /* soft-hammer-thud.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "soft-hammer-thud.wav"; sourceTree = "<group>"; };
+		87806E6F0F38189F5A054862 /* whoosh.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = whoosh.wav; sourceTree = "<group>"; };
+		90DC82425FF4C198B3A0896A /* ArenaScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArenaScene.swift; sourceTree = "<group>"; };
+		AE39CD050D167D5B55164084 /* AudioSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSessionManager.swift; sourceTree = "<group>"; };
+		AF63493BB05643EC9465AF81 /* SurvivalLevel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurvivalLevel.swift; sourceTree = "<group>"; };
+		BFFA5B6A06A08A8489C03DB8 /* VibeballApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibeballApp.swift; sourceTree = "<group>"; };
+		C8A5DD6730CE61F900168A85 /* electric-hum.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "electric-hum.wav"; sourceTree = "<group>"; };
+		EFD13041D1FACB32C3ED9D28 /* hammer-thud.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "hammer-thud.wav"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		FF0C63A17D16B5D764278BE8 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
-			files = ();
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		38428867DD077AA9011BD388 = {
-			isa = PBXBuildFile;
-			fileRef = EFD13041D1FACB32C3ED9D28;
-		};
-		AF6289402B89064E26F76131 = {
-			isa = PBXBuildFile;
-			fileRef = 779931E14D588782C85EEFA5;
-		};
-		20146F51CA92D3D5E2053A43 = {
-			isa = PBXBuildFile;
-			fileRef = 3EE762D60DECEA76B009B8A0;
-		};
-		518B502B29A71A042F207B2D = {
-			isa = PBXBuildFile;
-			fileRef = 42C6D7D53F82C2B5495B84AB;
-		};
-		4C905D97F0A66C87260219BC = {
-			isa = PBXBuildFile;
-			fileRef = 87806E6F0F38189F5A054862;
-		};
-		02D010BBEE3ADDF2A8E8F712 = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
 			files = (
-				38428867DD077AA9011BD388,
-				AF6289402B89064E26F76131,
-				20146F51CA92D3D5E2053A43,
-				518B502B29A71A042F207B2D,
-				4C905D97F0A66C87260219BC,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		42CFFA253AEB2A72CAD73E4F = {
-			isa = XCBuildConfiguration;
-			name = Debug;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = NVQX7ZW685;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Vibeball;
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UIRequiresFullScreen = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.pendulum;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-		};
-		323951AB519FE8766B3ED0B9 = {
-			isa = XCBuildConfiguration;
-			name = Release;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = NVQX7ZW685;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Vibeball;
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UIRequiresFullScreen = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.pendulum;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-		};
-		ABCD0000000000000000001D = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				42CFFA253AEB2A72CAD73E4F,
-				323951AB519FE8766B3ED0B9,
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		AA5FCB5FA30C8485A83DFB14 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				770E3C21BD5AAF13C2D2A3D1 /* Vibeball.app */,
 			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
+			name = Products;
+			sourceTree = "<group>";
 		};
-		2B0E32FBB74C889AA5E1AE09 = {
+		BFBF7E02C5A18A4B027627C9 /* Vibeball */ = {
+			isa = PBXGroup;
+			children = (
+				D0DAAC86801B7B3D8F220757 /* Vibeball */,
+				AA5FCB5FA30C8485A83DFB14 /* Products */,
+			);
+			name = Vibeball;
+			sourceTree = "<group>";
+		};
+		C8A5DD6630CE61E100168A85 /* Sound assets */ = {
+			isa = PBXGroup;
+			children = (
+				3EE762D60DECEA76B009B8A0 /* pop.wav */,
+				EFD13041D1FACB32C3ED9D28 /* hammer-thud.wav */,
+				779931E14D588782C85EEFA5 /* soft-hammer-thud.wav */,
+				87806E6F0F38189F5A054862 /* whoosh.wav */,
+				C8A5DD6730CE61F900168A85 /* electric-hum.wav */,
+			);
+			path = "Sound assets";
+			sourceTree = "<group>";
+		};
+		D0DAAC86801B7B3D8F220757 /* Vibeball */ = {
+			isa = PBXGroup;
+			children = (
+				BFFA5B6A06A08A8489C03DB8 /* VibeballApp.swift */,
+				90DC82425FF4C198B3A0896A /* ArenaScene.swift */,
+				253B1F57EC637F8FAA56F9F7 /* GameConfiguration.swift */,
+				AF63493BB05643EC9465AF81 /* SurvivalLevel.swift */,
+				C8A5DD6630CE61E100168A85 /* Sound assets */,
+				2ECFD8C21CA374132376429C /* GameModel.swift */,
+				42C6D7D53F82C2B5495B84AB /* Assets.xcassets */,
+				AE39CD050D167D5B55164084 /* AudioSessionManager.swift */,
+			);
+			path = Vibeball;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		2B0E32FBB74C889AA5E1AE09 /* Vibeball */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = ABCD0000000000000000001D;
+			buildConfigurationList = ABCD0000000000000000001D /* Build configuration list for PBXNativeTarget "Vibeball" */;
 			buildPhases = (
-				0C84696BEA4D8FD077BABB15,
-				FF0C63A17D16B5D764278BE8,
-				02D010BBEE3ADDF2A8E8F712,
+				0C84696BEA4D8FD077BABB15 /* Sources */,
+				FF0C63A17D16B5D764278BE8 /* Frameworks */,
+				02D010BBEE3ADDF2A8E8F712 /* Resources */,
 			);
-			buildRules = ();
-			dependencies = ();
+			buildRules = (
+			);
+			dependencies = (
+			);
 			name = Vibeball;
 			productName = Vibeball;
-			productReference = 770E3C21BD5AAF13C2D2A3D1;
+			productReference = 770E3C21BD5AAF13C2D2A3D1 /* Vibeball.app */;
 			productType = "com.apple.product-type.application";
 		};
-		E4AD3A5857696D9F72AD9EA1 = {
-			isa = XCBuildConfiguration;
-			name = Debug;
-			buildSettings = {
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				SDKROOT = iphoneos;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SURVIVAL_PLAYTEST";
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
-			};
-		};
-		3F8560FE7087C3CEFC1039EB = {
-			isa = XCBuildConfiguration;
-			name = Release;
-			buildSettings = {
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				SDKROOT = iphoneos;
-				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SWIFT_VERSION = 5.0;
-			};
-		};
-		ABCD00000000000000000021 = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				E4AD3A5857696D9F72AD9EA1,
-				3F8560FE7087C3CEFC1039EB,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		64D5940BE6E70866FF239B96 = {
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		64D5940BE6E70866FF239B96 /* Project object */ = {
 			isa = PBXProject;
-			buildConfigurationList = ABCD00000000000000000021;
+			attributes = {
+			};
+			buildConfigurationList = ABCD00000000000000000021 /* Build configuration list for PBXProject "Vibeball" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -302,14 +127,142 @@
 				en,
 				Base,
 			);
-			mainGroup = BFBF7E02C5A18A4B027627C9;
-			productRefGroup = AA5FCB5FA30C8485A83DFB14;
+			mainGroup = BFBF7E02C5A18A4B027627C9 /* Vibeball */;
+			productRefGroup = AA5FCB5FA30C8485A83DFB14 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				2B0E32FBB74C889AA5E1AE09,
+				2B0E32FBB74C889AA5E1AE09 /* Vibeball */,
 			);
 		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		02D010BBEE3ADDF2A8E8F712 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C8A5DD6830CE61F900168A85 /* electric-hum.wav in Resources */,
+				38428867DD077AA9011BD388 /* hammer-thud.wav in Resources */,
+				AF6289402B89064E26F76131 /* soft-hammer-thud.wav in Resources */,
+				20146F51CA92D3D5E2053A43 /* pop.wav in Resources */,
+				518B502B29A71A042F207B2D /* Assets.xcassets in Resources */,
+				4C905D97F0A66C87260219BC /* whoosh.wav in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0C84696BEA4D8FD077BABB15 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2875CDE2830CAFB86E7AFD4E /* GameModel.swift in Sources */,
+				A935BB691B6A810037D9BFD1 /* VibeballApp.swift in Sources */,
+				6BFC58083A9258F63B2353C3 /* ArenaScene.swift in Sources */,
+				795624C4895C59FEC099D359 /* GameConfiguration.swift in Sources */,
+				B53C98B704964943AE33054F /* SurvivalLevel.swift in Sources */,
+				2F3B3E170C2BE6AC5105D182 /* AudioSessionManager.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		323951AB519FE8766B3ED0B9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = NVQX7ZW685;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Vibeball;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.pendulum;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		3F8560FE7087C3CEFC1039EB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		42CFFA253AEB2A72CAD73E4F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = NVQX7ZW685;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Vibeball;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.pendulum;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E4AD3A5857696D9F72AD9EA1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SURVIVAL_PLAYTEST";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		ABCD0000000000000000001D /* Build configuration list for PBXNativeTarget "Vibeball" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				42CFFA253AEB2A72CAD73E4F /* Debug */,
+				323951AB519FE8766B3ED0B9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		ABCD00000000000000000021 /* Build configuration list for PBXProject "Vibeball" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E4AD3A5857696D9F72AD9EA1 /* Debug */,
+				3F8560FE7087C3CEFC1039EB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
 	};
-	rootObject = 64D5940BE6E70866FF239B96;
+	rootObject = 64D5940BE6E70866FF239B96 /* Project object */;
 }

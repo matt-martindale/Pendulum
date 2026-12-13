@@ -32,47 +32,47 @@ final class SurvivalLevel {
             arenaRadius: 180, hubRadius: 18, bladeHalfAngleDegrees: 12, bladeLength: 112, obstacles: funnel),
 
         // Level 5 · 69% survived
-        .piston(seconds: 10, descentTime: 2.2, returnTime: 3.3,
+        .piston(seconds: 15, descentTime: 0.75, returnTime: 3.3,
             ballSize: 4, ballSpeed: 65, restitution: 0.9,
             sideLength: 332, headWidth: 24, headThickness: 18, cornerAngle: 55, cornerReach: 33),
 
         // Level 6 · 64% survived
-        .vortex(seconds: 7, sizePercent: 105, speedPercent: 55,
+        .vortex(seconds: 10, sizePercent: 105, speedPercent: 55,
             ballSize: 8, ballSpeed: 210, restitution: 1,
             arenaRadius: 180, obstacles: rails),
 
         // Level 7 · 61% survived
-        .pendulum(seconds: 10, swingDuration: 1.4, swingAngleDegrees: 48,
+        .pendulum(seconds: 16, swingDuration: 1.4, swingAngleDegrees: 48,
             ballSize: 4, ballSpeed: 210, restitution: 1,
             arenaRadius: 180, hubRadius: 30, bladeHalfAngleDegrees: 14, bladeLength: 156),
 
         // Level 8 · 60% survived
-        .piston(seconds: 9, descentTime: 0.65, returnTime: 2.4,
+        .piston(seconds: 12, descentTime: 0.65, returnTime: 2.4,
             ballSize: 10, ballSpeed: 260, restitution: 1,
             sideLength: 360, headWidth: 45, headThickness: 35, cornerAngle: 30, cornerReach: 52, obstacles: sides),
 
         // Level 9 · 58% survived
-        .vortex(seconds: 15, sizePercent: 75, speedPercent: 175,
+        .vortex(seconds: 20, sizePercent: 75, speedPercent: 175,
             ballSize: 5, ballSpeed: 65, restitution: 0.95,
             arenaRadius: 190, obstacles: gate),
 
         // Level 10 · 57% survived
-        .pendulum(seconds: 9, swingDuration: 1.05, swingAngleDegrees: 31,
+        .pendulum(seconds: 12, swingDuration: 1.05, swingAngleDegrees: 31,
             ballSize: 5, gravity: -18, restitution: 0.72,
             arenaRadius: 180, hubRadius: 30, bladeHalfAngleDegrees: 18, bladeLength: 162, obstacles: funnel),
 
         // Level 11 · 56% survived
-        .piston(seconds: 18, descentTime: 1.5, returnTime: 2.9,
+        .piston(seconds: 20, descentTime: 1.5, returnTime: 2.9,
             ballSize: 9, ballSpeed: 160, restitution: 0.9,
             sideLength: 380, headWidth: 27, headThickness: 32, cornerAngle: 55, cornerReach: 46),
 
         // Level 12 · 49% survived
-        .vortex(seconds: 23, sizePercent: 55, speedPercent: 80,
+        .vortex(seconds: 23, sizePercent: 55, speedPercent: 120,
             ballSize: 6, gravity: -8, restitution: 0.8,
             arenaRadius: 166, obstacles: rails),
 
         // Level 13 · 54% survived
-        .pendulum(seconds: 17, swingDuration: 1.65, swingAngleDegrees: 27,
+        .pendulum(seconds: 17, swingDuration: 1.15, swingAngleDegrees: 27,
             ballSize: 6, ballSpeed: 295, restitution: 0.65,
             arenaRadius: 166, hubRadius: 30, bladeHalfAngleDegrees: 17, bladeLength: 128),
 
@@ -82,7 +82,7 @@ final class SurvivalLevel {
             sideLength: 360, headWidth: 45, headThickness: 35, cornerAngle: 30, cornerReach: 24, obstacles: staggered),
 
         // Level 15 · 51% survived
-        .pendulum(seconds: 6, swingDuration: 1.4, swingAngleDegrees: 48,
+        .pendulum(seconds: 9, swingDuration: 1.4, swingAngleDegrees: 48,
             ballSize: 6, gravity: -18, restitution: 0.72,
             arenaRadius: 180, hubRadius: 23, bladeHalfAngleDegrees: 14, bladeLength: 156, obstacles: diamond),
 
@@ -92,7 +92,7 @@ final class SurvivalLevel {
             arenaRadius: 154, obstacles: gate),
 
         // Level 17 · 49% survived
-        .pendulum(seconds: 12, swingDuration: 1.05, swingAngleDegrees: 31,
+        .pendulum(seconds: 15, swingDuration: 1.05, swingAngleDegrees: 31,
             ballSize: 5, gravity: -18, restitution: 1,
             arenaRadius: 166, hubRadius: 23, bladeHalfAngleDegrees: 18, bladeLength: 151),
 
