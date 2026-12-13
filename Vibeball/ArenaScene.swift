@@ -421,22 +421,23 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
     }
 
-    private func spawnFromPendulumTop() {
-        let radius = config.arenaRadius - config.ballRadius - 2
-        let spacing = 2 * asin((config.ballRadius + 1) / radius)
-        // Start at the crown and fan out when several balls split together.
+    private func spawnFromPendulumCenter() {
+        let inset = config.ballRadius + 1
+        let startY = max(C.center.y, config.pivot.y + config.bladeLength + inset)
         for side: CGFloat in [-1, 1] {
-            var angle = spacing / 2
-            var point: CGPoint
-            repeat {
-                point = CGPoint(x: C.center.x + side * radius * sin(angle),
-                                y: C.center.y + radius * cos(angle))
-                angle += spacing
-            } while angle < .pi / 3 && balls.values.contains(where: {
-                hypot($0.position.x - point.x, $0.position.y - point.y) < 2 * config.ballRadius
-            })
+            let startX = C.center.x + side * inset
+            var point = CGPoint(x: startX, y: startY)
+            // Try nearby positions above the blade when several balls split at once.
+            for slot in 0..<12 {
+                let candidate = CGPoint(x: startX + side * CGFloat(slot % 3) * 2 * inset,
+                                        y: startY + CGFloat(slot / 3) * 2 * inset)
+                if balls.values.allSatisfy({ hypot($0.position.x - candidate.x, $0.position.y - candidate.y) >= 2 * config.ballRadius }) {
+                    point = candidate
+                    break
+                }
+            }
             let direction = side * CGFloat.random(in: 0.08...(.pi * 0.4))
-            spawn(at: point, velocity: CGVector(dx: 150 * sin(direction), dy: -150 * cos(direction)))
+            spawn(at: point, velocity: CGVector(dx: 150 * sin(direction), dy: 150 * cos(direction)))
         }
     }
 
@@ -1302,7 +1303,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 if arenaType == .piston {
                     spawnFromPistonCorners()
                 } else {
-                    spawnFromPendulumTop()
+                    spawnFromPendulumCenter()
                 }
             }
             #if !SURVIVAL_BENCHMARK

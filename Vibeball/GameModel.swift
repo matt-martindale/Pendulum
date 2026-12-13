@@ -43,7 +43,7 @@ enum Achievement: String, CaseIterable {
 
     var details: (title: String, goal: String) {
         switch self {
-        case .firstCrush: return ("First Crush", "Get your first ball crushed.")
+        case .firstCrush: return ("First Crush", "Crush your first ball.")
         case .overload: return ("Overload", "Reach \(GameConfiguration.ballLimit) balls in Sandbox.")
         case .survivor: return ("Survivor", "Beat 10 Survival levels.")
         case .veteran: return ("Veteran", "Reach level 25 in Survival.")
