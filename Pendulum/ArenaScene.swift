@@ -1,5 +1,7 @@
 import SpriteKit
+#if canImport(UIKit)
 import UIKit
+#endif
 import AVFoundation
 import QuartzCore
 import os
@@ -32,7 +34,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private var pistonTravel: CGFloat { raisedFace - square.minY }
     private let particleLayer = SKNode()
     private let launchGuide = SKShapeNode()
+    #if SURVIVAL_BENCHMARK
+    private var simulationTime: TimeInterval = 0
+    #else
     private var launchTouch: UITouch?
+    #endif
     private let launchDeadZone: CGFloat = 6
     private var balls: [Int: SKSpriteNode] = [:]
     private var nextID = 0
@@ -72,7 +78,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private var previousPinchBladeNormal = CGVector.zero
     private var pinchGapIsNarrow = false
     private var pending: Set<Int> = []
+    #if !SURVIVAL_BENCHMARK
     private lazy var feedback = UIImpactFeedbackGenerator(style: .soft)
+    #endif
     private var configured = false
     private var active = true
     init(model: GameModel) {
@@ -103,6 +111,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             for sound in [crushAudio, hammerAudio, whooshAudio] { sound.prepare(in: preparation) }
         }
         view.preferredFramesPerSecond = 60
+        installArena()
+    }
+    private func installArena() {
         physicsWorld.gravity = CGVector(dx: 0, dy: config.effectiveGravity)
         physicsWorld.contactDelegate = self
         addChild(arenaLayer)
@@ -139,11 +150,17 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
     private func prepareHaptics() {
         guard model?.haptics == true else { return }
+        #if !SURVIVAL_BENCHMARK
         feedback.prepare()
+        #endif
         lastHapticPreparation = CACurrentMediaTime()
     }
     private func runTime(at now: TimeInterval = CACurrentMediaTime()) -> TimeInterval {
-        accumulatedActiveTime + (activeRunStart.map { max(0, now - $0) } ?? 0)
+        #if SURVIVAL_BENCHMARK
+        return simulationTime
+        #else
+        return accumulatedActiveTime + (activeRunStart.map { max(0, now - $0) } ?? 0)
+        #endif
     }
     private func polar(_ angle: CGFloat, _ length: CGFloat) -> CGPoint {
         CGPoint(x: config.pivot.x + sin(angle)*length, y: config.pivot.y + cos(angle)*length)
@@ -306,12 +323,16 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
     }
     private static func makeBallTexture(color: UIColor) -> SKTexture {
+        #if SURVIVAL_BENCHMARK
+        return SKTexture(image: NSImage(size: CGSize(width: 32, height: 32)))
+        #else
         let image = UIGraphicsImageRenderer(size: CGSize(width: 32,height: 32)).image { ctx in
             let c = ctx.cgContext; let mid = CGPoint(x:16,y:16)
             c.setShadow(offset:.zero,blur:6,color:color.cgColor); c.setFillColor(color.cgColor); c.fillEllipse(in:CGRect(x:8,y:8,width:16,height:16)); c.setShadow(offset:.zero,blur:0,color:nil)
             c.setFillColor(UIColor.white.withAlphaComponent(0.65).cgColor); c.fillEllipse(in:CGRect(x:mid.x-5,y:mid.y-5,width:5,height:5))
         }
         return SKTexture(image:image)
+        #endif
     }
     private func spawn(at p: CGPoint, velocity: CGVector = .zero) {
         guard balls.count < config.maximumBalls else { return }
@@ -463,6 +484,29 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         if r<config.bladeLength+config.ballRadius && abs(a-bladeAngle)<config.bladeHalfAngle+0.12 { return false }
         return true
     }
+    #if SURVIVAL_BENCHMARK
+    func prepareTrial() {
+        if arenaType == .spinner {
+            crusher = SpinningCrusher(center: C.center, scale: CGFloat(config.spinnerSize / 100))
+            updateCrusherSpeed(config.spinnerSpeed)
+        }
+        installArena()
+        firstFrameComplete = true
+        resourcesReady = true
+    }
+
+    func launchTrial(at point: CGPoint, velocity: CGVector) -> Bool {
+        guard valid(point) else { return false }
+        spawn(at: point, velocity: velocity)
+        beginRun()
+        return true
+    }
+
+    func stepTrial(_ renderer: SKRenderer, frame: Int, launchFrame: Int) {
+        simulationTime = Double(max(0, frame - launchFrame)) / 60
+        renderer.update(atTime: 1 + Double(frame) / 60)
+    }
+    #else
     private var canPlaceBall: Bool {
         active && resourcesReady && model?.mode != .lastBallStanding && model?.phase == .ready
     }
@@ -520,8 +564,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         launchGuide.strokeColor = valid(launchGuide.position) ? .white : .systemRed
         launchGuide.isHidden = false
     }
+    #endif
     private func clearLaunchGuide() {
+        #if !SURVIVAL_BENCHMARK
         launchTouch = nil
+        #endif
         launchGuide.isHidden = true
     }
     func startLastBallStanding() {
@@ -725,7 +772,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         accumulatedActiveTime = time
         activeRunStart = nil
         model?.elapsed = time
+        #if !SURVIVAL_BENCHMARK
         model?.recordSurvivalWinIfEarned()
+        #endif
         model?.phase = .finished
         updatePlayback()
     }
@@ -857,6 +906,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
     }
     private func emitParticles(at point: CGPoint, color: UIColor, direction: CGFloat, count: Int) {
+        #if SURVIVAL_BENCHMARK
+        return
+        #else
         let available = min(count, 72 - particleLayer.children.count)
         guard available > 0 else { return }
         for _ in 0..<available {
@@ -875,6 +927,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 .removeFromParent()
             ]))
         }
+        #endif
     }
     override func update(_ currentTime:TimeInterval) {
         guard active, resourcesReady else { lastTime=nil; return }
@@ -922,9 +975,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             }
             blade.zRotation = -bladeAngle
         }
+        #if !SURVIVAL_BENCHMARK
         if launchTouch != nil {
             launchGuide.strokeColor = valid(launchGuide.position) ? .white : .systemRed
         }
+        #endif
         if arenaType == .round, resourcesReady, abs(old) < config.swingAngle, abs(bladeAngle) == config.swingAngle {
             let side: CGFloat = bladeAngle > 0 ? 1 : -1
             let face = bladeAngle + side * config.bladeHalfAngle
@@ -1165,7 +1220,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                     }
                 }
             }
+            #if !SURVIVAL_BENCHMARK
             if elapsed-lastFeedback>0.15 { if model?.haptics==true { feedback.impactOccurred(intensity:0.45); feedback.prepare() }; lastFeedback=elapsed }
+            #endif
         }
         if crushCount > 0, model?.sound == true { crushAudio.play(count: crushCount) }
         if !ids.isEmpty { model?.balls=balls.count }

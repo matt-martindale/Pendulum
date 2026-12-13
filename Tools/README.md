@@ -1,0 +1,7 @@
+# Survival playtests
+
+From the repository root on a Mac with Xcode and Metal, run `Tools/playtest.sh 20261212 6`. The first argument is the seed and the second is the number of candidates. Both are optional. Change the seed for a new batch. Running again replaces the Markdown report and CSV for that seed in the working directory.
+
+Each shuffled group of six covers pendulum, piston and spinner once with gravity and once without. Targets range from 10 to 59 seconds. Each candidate gets 100 independent single-ball launches in the game's SpriteKit scene at 60 Hz. The runner uses a simulated clock and skips audio, haptics, particles and progress updates. Launches sample valid positions, directions and 1–360 frames of idle motion. With gravity on, launch speed ranges from 30 to 210 points per second. With gravity off, the level's ballSpeed controls motion. No taps or player strategy are modeled.
+
+Treat the ratings as rough comparisons. For example, 50 wins out of 100 gives a sampling uncertainty of roughly ±10 percentage points at 95% confidence. The seed controls the inputs, but physics may vary across OS versions or devices. Review candidates on a phone before copying a factory call into the levels array in Pendulum/SurvivalLevel.swift.

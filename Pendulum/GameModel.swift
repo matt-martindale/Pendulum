@@ -5,7 +5,7 @@ enum SurvivorColor: Int, CaseIterable, Identifiable {
 
     var id: Int { rawValue }
     var title: String { String(describing: self).capitalized }
-    var tint: Color { Color(uiColor: GameConfiguration.survivorPalette[rawValue]) }
+    var tint: Color { Color(GameConfiguration.survivorPalette[rawValue]) }
 }
 
 struct GameResult: Codable, Identifiable {
@@ -75,7 +75,7 @@ final class GameModel: ObservableObject {
         return manualArena
     }
     @Published private(set) var survivalLevel = 1
-    let survivalLevels = SurvivalLevel.levels
+    let survivalLevels: [SurvivalLevel]
     @Published private(set) var completedSurvivalLevels = 0
     private var currentLevel: SurvivalLevel { survivalLevels[survivalLevel - 1] }
     var survivalTarget: TimeInterval { currentLevel.seconds }
@@ -105,7 +105,19 @@ final class GameModel: ObservableObject {
               let config = try? JSONDecoder().decode(GameConfiguration.self, from: data) else { return .defaults }
         return config
     }
+    #if SURVIVAL_BENCHMARK
+    init(candidate: SurvivalLevel) {
+        survivalLevels = [candidate]
+        configuration = candidate.arena
+        showPlacementHint = false
+        sound = false
+        haptics = false
+        best = 0
+        history = []
+    }
+    #endif
     init() {
+        survivalLevels = SurvivalLevel.levels
         let d = UserDefaults.standard
         let selectedArena = Arena(rawValue: d.string(forKey: "arenaType") ?? "") ?? .round
         let pistonKey = Self.configurationKey(for: .piston)
