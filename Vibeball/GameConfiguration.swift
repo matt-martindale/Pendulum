@@ -3,6 +3,8 @@ import SpriteKit
 
 struct GameConfiguration: Codable, Equatable {
     struct Piston: Codable, Equatable {
+        static let descentRange = 0.25...2.0
+        static let returnTimeRange = 0.8...3.0
         var descent: Double
         var returnTime: Double
         var widthPercent: CGFloat = 36

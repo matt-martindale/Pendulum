@@ -159,7 +159,12 @@ final class GameModel: ObservableObject {
     }
     private static func savedConfiguration(for arena: Arena) -> GameConfiguration {
         guard let data = UserDefaults.standard.data(forKey: configurationKey(for: arena)),
-              let config = try? JSONDecoder().decode(GameConfiguration.self, from: data) else { return .defaults }
+              var config = try? JSONDecoder().decode(GameConfiguration.self, from: data) else { return .defaults }
+        if arena == .piston {
+            let range = GameConfiguration.Piston.descentRange
+            config.piston.descent = min(range.upperBound, max(range.lowerBound, config.piston.descent))
+            config.piston.returnTime = min(config.piston.returnTime, GameConfiguration.Piston.returnTimeRange.upperBound)
+        }
         return config
     }
     #if SURVIVAL_BENCHMARK

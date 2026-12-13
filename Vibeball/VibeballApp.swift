@@ -920,8 +920,8 @@ struct SettingsView: View {
                             control("Hub radius", $draft.hubRadius, 18...30, step: 1, unit: "pt")
                             control("Arena radius", $draft.arenaRadius, 170...190, step: 2, unit: "pt")
                         case .piston:
-                            control("Descent time", $draft.piston.descent, 0.5...3, step: 0.05, unit: "s")
-                            control("Return time", $draft.piston.returnTime, 0.8...5, step: 0.1, unit: "s")
+                            control("Descent time", $draft.piston.descent, GameConfiguration.Piston.descentRange, step: 0.05, unit: "s")
+                            control("Return time", $draft.piston.returnTime, GameConfiguration.Piston.returnTimeRange, step: 0.1, unit: "s")
                             control("Head width", $draft.piston.widthPercent, 20...65, step: 1, unit: "%")
                             control("Head thickness", $draft.piston.thickness, 12...36, step: 2, unit: "pt")
                             control("Arena side length", Binding(get: { draft.arenaRadius * 2 },

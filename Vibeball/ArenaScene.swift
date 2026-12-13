@@ -26,6 +26,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private var pistonThickness: CGFloat { config.piston.thickness }
     private let pistonTopHold: TimeInterval = 0.35
     private var pistonCanCrush = false
+    private var pistonRiders: Set<Int> = []
     private var square: CGRect {
         let radius = config.arenaRadius
         return CGRect(x: C.center.x - radius, y: C.center.y - radius, width: 2 * radius, height: 2 * radius)
@@ -867,6 +868,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         model?.litNotes = 0
         closingSide = 0
         pistonCanCrush = false
+        pistonRiders.removeAll()
         if arenaType == .piston { positionPiston(face: raisedFace) }
         lastWhooshImpact = nil
         particleLayer.removeAllChildren()
@@ -932,7 +934,17 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
         sweepPiston(from: oldFace, to: face)
     }
+    // Apply the deflection only after the ball clears the head, so it cannot bounce off the top again.
+    private func pistonExitVelocity(_ velocity: CGVector) -> CGVector {
+        let angle = CGFloat.pi / 15
+        guard abs(velocity.dy) < abs(velocity.dx) * tan(angle) else { return velocity }
+        let speed = hypot(velocity.dx, velocity.dy)
+        let side: CGFloat = velocity.dx < 0 ? -1 : 1
+        return CGVector(dx: side * speed * cos(angle), dy: -speed * sin(angle))
+    }
+
     private func sweepPiston(from oldFace: CGFloat, to face: CGFloat) {
+        pistonRiders.removeAll(keepingCapacity: true)
         let radius = config.ballRadius
         let floor = square.minY
         let top = face + pistonThickness
@@ -952,6 +964,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 }
             } else if face > oldFace, abs(offset) < pistonHalfWidth + radius,
                       y >= oldFace + pistonThickness - radius, y <= top + 2 * radius {
+                pistonRiders.insert(id)
                 // Deflect riders toward the nearest edge before the ceiling closes in.
                 let side: CGFloat = offset == 0 ? (id.isMultiple(of: 2) ? -1 : 1) : (offset < 0 ? -1 : 1)
                 let clearance = pistonHalfWidth + radius + 1
@@ -1253,6 +1266,12 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 continue
             }
             if border == nil { contain(ball, body: body, paddleX: paddleX, paddleY: paddleY) }
+            if arenaType == .piston, pistonRiders.contains(id) {
+                let offset = ball.position.x - C.center.x
+                if abs(offset) >= pistonHalfWidth + config.ballRadius, offset * body.velocity.dx > 0 {
+                    body.velocity = pistonExitVelocity(body.velocity)
+                }
+            }
             // Collisions can transfer speed between bodies even without gravity.
             let velocity = body.velocity
             let speedSquared = velocity.dx * velocity.dx + velocity.dy * velocity.dy
