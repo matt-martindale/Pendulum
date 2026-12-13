@@ -41,9 +41,9 @@ final class GameModel: ObservableObject {
     }
     enum Mode: String, CaseIterable {
         case survival = "Survival"
-        case arenaFill = "Arena Fill"
+        case arenaFill = "Sandbox"
         case lastBallStanding = "Last Ball Standing"
-        case notes = "Note Hunt"
+        case notes = "Soundwave"
     }
     enum Phase { case ready, running, paused, finished }
     var hasRunInProgress: Bool { phase == .running || phase == .paused }
@@ -139,7 +139,12 @@ final class GameModel: ObservableObject {
             d.set(try? JSONEncoder().encode(shared), forKey: pistonKey)
         }
         configuration = Self.savedConfiguration(for: selectedArena)
-        mode = Mode(rawValue: d.string(forKey: "gameMode") ?? "") ?? .survival
+        let savedMode = d.string(forKey: "gameMode") ?? ""
+        switch savedMode {
+        case "Arena Fill": mode = .arenaFill
+        case "Note Hunt": mode = .notes
+        default: mode = Mode(rawValue: savedMode) ?? .survival
+        }
         manualArena = selectedArena
         best = 0
         history = []

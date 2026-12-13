@@ -774,7 +774,7 @@ struct SettingsView: View {
                     Toggle("Haptics", isOn: $model.haptics)
                 }
                 if model.mode == .notes {
-                    Section("Note Hunt") {
+                    Section("Soundwave") {
                         control("Note pads", Binding(get: { Double(notes.count) },
                             set: { notes.count = Int($0.rounded()) }), 1...Double(GameModel.noteRange.upperBound), step: 1, unit: "")
                     }
@@ -783,7 +783,7 @@ struct SettingsView: View {
                         control("Rotation speed", $notes.speedPercent, NoteSettings.speedRange, step: 5, unit: "%")
                     }
                     Section {
-                        Button("Restore Note Hunt defaults") { notes = NoteSettings() }
+                        Button("Restore Soundwave defaults") { notes = NoteSettings() }
                     }
                 } else if model.mode != .survival {
                     Section("Ball physics") {
@@ -856,7 +856,7 @@ struct SettingsView: View {
                     }
                 }
             }
-            .alert("Restart Note Hunt?", isPresented: $confirmRestart) {
+            .alert("Restart Soundwave?", isPresented: $confirmRestart) {
                 Button("Restart", role: .destructive) { onApply(draft, notes) }
                 Button("Cancel", role: .cancel) {}
             } message: {

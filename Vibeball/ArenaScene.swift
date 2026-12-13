@@ -421,6 +421,25 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
     }
 
+    private func spawnFromPendulumTop() {
+        let radius = config.arenaRadius - config.ballRadius - 2
+        let spacing = 2 * asin((config.ballRadius + 1) / radius)
+        // Start at the crown and fan out when several balls split together.
+        for side: CGFloat in [-1, 1] {
+            var angle = spacing / 2
+            var point: CGPoint
+            repeat {
+                point = CGPoint(x: C.center.x + side * radius * sin(angle),
+                                y: C.center.y + radius * cos(angle))
+                angle += spacing
+            } while angle < .pi / 3 && balls.values.contains(where: {
+                hypot($0.position.x - point.x, $0.position.y - point.y) < 2 * config.ballRadius
+            })
+            let direction = side * CGFloat.random(in: 0.08...(.pi * 0.4))
+            spawn(at: point, velocity: CGVector(dx: 150 * sin(direction), dy: -150 * cos(direction)))
+        }
+    }
+
     private func spawnFromPistonCorners() {
         let inwardDirections: [CGVector] = [
             CGVector(dx: 1, dy: 1),
@@ -1277,16 +1296,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 if arenaType == .piston {
                     spawnFromPistonCorners()
                 } else {
-                    // Eject above the tip, toward the interior, with deterministic velocities.
-                    let side=closingSide == 0 ? CGFloat(1) : closingSide
-                    let a=side*(config.swingAngle+config.bladeHalfAngle-0.32)
-                    let r=config.bladeLength+15
-                    let origin=polar(a,r)
-                    for j: CGFloat in [-1,1] {
-                        let q = CGPoint(x: origin.x + j * (config.ballRadius + 1),
-                                        y: max(origin.y + 3, config.pivot.y + config.bladeLength + config.ballRadius + 1))
-                        spawn(at:q,velocity:CGVector(dx:-side*48+j*22,dy:115+j*9))
-                    }
+                    spawnFromPendulumTop()
                 }
             }
             #if !SURVIVAL_BENCHMARK
@@ -1448,7 +1458,7 @@ extension GameModel.Arena {
         case .square: sides = 4
         case .octagon: sides = 8
         case .circle, .vortex: sides = 128 // Keep chord error below 0.06 scene points.
-        case .round, .piston: preconditionFailure("Expected a Note Hunt arena")
+        case .round, .piston: preconditionFailure("Expected a Soundwave arena")
         }
         let halfAngle = CGFloat.pi / CGFloat(sides)
         let radius = box.width / (2 * cos(halfAngle))
