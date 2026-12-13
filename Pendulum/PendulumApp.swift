@@ -376,9 +376,7 @@ struct ContentView: View {
         if mode == .notes { model.noteArena = draftNoteArena }
         model.mode = mode
         model.selectArena(arenaType)
-        #if SURVIVAL_PLAYTEST
-        _ = model.selectPlaytestLevel(level)
-        #endif
+        model.selectSurvivalLevel(level)
         UserDefaults.standard.set(mode.rawValue, forKey: "gameMode")
         UserDefaults.standard.set(model.manualArena.rawValue, forKey: "arenaType")
         if previousArena != model.arenaType || model.arenaConfiguration != previousConfiguration || model.arenaObstacles != previousObstacles {
@@ -437,6 +435,35 @@ struct ContentView: View {
         }
     }
 
+    private var survivalLevelGrid: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(SurvivalLevel.playtestEnabled ? "PLAYTEST LEVEL" : "LEVEL").font(.caption).foregroundStyle(.secondary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8) {
+                ForEach(1...model.survivalLevels.count, id: \.self) { level in
+                    let selected = draftLevel == level
+                    let unlocked = model.canSelectSurvivalLevel(level)
+                    Button { draftLevel = level } label: {
+                        Text("\(level)")
+                            .monospacedDigit()
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(.white.opacity(selected ? 0.08 : 0.02), in: RoundedRectangle(cornerRadius: 12))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 12)
+                                    .strokeBorder(selected ? selectionColor : .white.opacity(0.15), lineWidth: 2)
+                            }
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(unlocked ? Color.primary : Color.gray)
+                    .disabled(!unlocked)
+                    .accessibilityLabel(unlocked ? "Level \(level)" : "Level \(level), locked")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.top, 8)
+    }
+
     private var setupSheet: some View {
         VStack(spacing: 12) {
             HStack {
@@ -481,20 +508,8 @@ struct ContentView: View {
                             .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
-                    #if SURVIVAL_PLAYTEST
                     if draftMode == .survival {
-                        HStack {
-                            Text("Playtest level")
-                            Spacer()
-                            Picker("Playtest level", selection: $draftLevel) {
-                                ForEach(1...model.survivalLevels.count, id: \.self) { level in
-                                    Text("Level \(level)").tag(level)
-                                }
-                            }.labelsHidden()
-                        }
-                    }
-                    #endif
-                    if draftMode == .survival {
+                        survivalLevelGrid
                         let level = model.survivalLevels[draftLevel - 1]
                         HStack(spacing: 14) {
                             ArenaPreview(arena: level.arenaType).stroke(lineWidth: 1.5)
@@ -609,7 +624,7 @@ struct ContentView: View {
                     .font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Text(GameModel.format(model.elapsed))
                     .font(.title.monospacedDigit())
-                if won && !hasNextLevel {
+                if won && !hasNextLevel && !SurvivalLevel.playtestEnabled {
                     Text("All \(model.survivalLevels.count) levels complete").font(.subheadline).foregroundStyle(.secondary)
                 }
                 Button(won ? (hasNextLevel ? "Next Level" : "Play Again") : "Try Again") {
@@ -617,7 +632,7 @@ struct ContentView: View {
                     let previousConfiguration = model.arenaConfiguration
                     let previousObstacles = model.arenaObstacles
                     arena.reset()
-                    if won && hasNextLevel { model.advanceSurvivalLevel() }
+                    if won && hasNextLevel { model.selectSurvivalLevel(model.survivalLevel + 1) }
                     if model.arenaType != previousArena || model.arenaConfiguration != previousConfiguration || model.arenaObstacles != previousObstacles {
                         rebuildArena()
                     }

@@ -1,6 +1,13 @@
 import Foundation
 
 final class SurvivalLevel {
+    // Set to false to test normal progression. Release builds always use progression.
+    #if SURVIVAL_PLAYTEST
+    static let playtestEnabled = false
+    #else
+    static let playtestEnabled = false
+    #endif
+
     // Edit this list in play order. The first entry is Level 1.
     // Override any defaults below, e.g. .piston(seconds: 30, descentTime: 0.6,
     // returnTime: 1.2, ballSize: 8, ballSpeed: 150, headWidth: 45).

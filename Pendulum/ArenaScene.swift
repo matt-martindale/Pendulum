@@ -715,6 +715,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         accumulatedActiveTime = time
         activeRunStart = nil
         model?.elapsed = time
+        model?.recordSurvivalWinIfEarned()
         model?.phase = .finished
         updatePlayback()
     }

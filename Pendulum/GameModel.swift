@@ -76,6 +76,7 @@ final class GameModel: ObservableObject {
     }
     @Published private(set) var survivalLevel = 1
     let survivalLevels = SurvivalLevel.levels
+    @Published private(set) var completedSurvivalLevels = 0
     private var currentLevel: SurvivalLevel { survivalLevels[survivalLevel - 1] }
     var survivalTarget: TimeInterval { currentLevel.seconds }
     var arenaConfiguration: GameConfiguration {
@@ -136,21 +137,28 @@ final class GameModel: ObservableObject {
         if Self.noteRange.contains(count) { notes.count = count }
         if NoteSettings.sizeRange.contains(size) { notes.sizePercent = size }
         if NoteSettings.speedRange.contains(speed) { notes.speedPercent = speed }
+        let completed = d.integer(forKey: "completedSurvivalLevels")
+        completedSurvivalLevels = min(max(0, completed), survivalLevels.count)
+        if !SurvivalLevel.playtestEnabled {
+            survivalLevel = min(completedSurvivalLevels + 1, survivalLevels.count)
+        }
         noteSettings = notes
         loadRecords()
     }
-    func advanceSurvivalLevel() {
-        guard survivalLevel < survivalLevels.count else { return }
-        survivalLevel += 1
+    func canSelectSurvivalLevel(_ level: Int) -> Bool {
+        (1...survivalLevels.count).contains(level) &&
+            (SurvivalLevel.playtestEnabled || level <= completedSurvivalLevels + 1)
     }
-    #if SURVIVAL_PLAYTEST
-    func selectPlaytestLevel(_ level: Int) -> Bool {
-        guard mode == .survival, phase == .ready, level != survivalLevel,
-              (1...survivalLevels.count).contains(level) else { return false }
+    func selectSurvivalLevel(_ level: Int) {
+        guard mode == .survival, phase == .ready, canSelectSurvivalLevel(level) else { return }
         survivalLevel = level
-        return true
     }
-    #endif
+    func recordSurvivalWinIfEarned() {
+        guard !SurvivalLevel.playtestEnabled, mode == .survival, phase == .running,
+              elapsed >= survivalTarget, survivalLevel == completedSurvivalLevels + 1 else { return }
+        completedSurvivalLevels = survivalLevel
+        UserDefaults.standard.set(completedSurvivalLevels, forKey: "completedSurvivalLevels")
+    }
     private var recordSuffix: String {
         let configurationSuffix = configuration.recordKey == GameConfiguration.originalRecordKey ? "" : "." + configuration.recordKey
         if manualArena == .spinner { return ".spinner" + configurationSuffix }
