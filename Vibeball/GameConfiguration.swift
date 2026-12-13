@@ -84,6 +84,7 @@ struct GameConfiguration: Codable, Equatable {
         return CGVector(dx: component, dy: -component)
     }
     var restitution: CGFloat = 0.94
+    static let ballLimit = 650
     var maximumBalls: Int = 400
     var pivot: CGPoint { CGPoint(x: 200, y: 220 - arenaRadius + 22) }
     static let defaults = GameConfiguration()

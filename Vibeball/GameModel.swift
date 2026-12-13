@@ -30,13 +30,23 @@ struct NoteSettings: Equatable {
 }
 
 enum Achievement: String, CaseIterable {
-    case firstCrush, overload, survivor, againstAllOdds, perfectHarmony, unstoppable
+    case firstCrush, overload, survivor, veteran, againstAllOdds, perfectHarmony, unstoppable
+
+    var requiredSurvivalWins: Int? {
+        switch self {
+        case .survivor: return 10
+        case .veteran: return 24 // Completing level 24 unlocks level 25.
+        case .unstoppable: return 50
+        default: return nil
+        }
+    }
 
     var details: (title: String, goal: String) {
         switch self {
         case .firstCrush: return ("First Crush", "Get your first ball crushed.")
-        case .overload: return ("Overload", "Reach 400 balls in Sandbox.")
+        case .overload: return ("Overload", "Reach \(GameConfiguration.ballLimit) balls in Sandbox.")
         case .survivor: return ("Survivor", "Beat 10 Survival levels.")
+        case .veteran: return ("Veteran", "Reach level 25 in Survival.")
         case .againstAllOdds: return ("Against All Odds", "Pick the winner in Last Ball Standing.")
         case .perfectHarmony: return ("Perfect Harmony", "Light all 64 notes in one Soundwave run.")
         case .unstoppable: return ("Unstoppable", "Beat all 50 Survival levels.")
@@ -56,8 +66,11 @@ final class GameModel: ObservableObject {
     }
 
     private func checkSurvivalAchievements() {
-        if completedSurvivalLevels >= 10 { unlock(.survivor) }
-        if completedSurvivalLevels >= 50 { unlock(.unstoppable) }
+        for achievement in Achievement.allCases {
+            if let wins = achievement.requiredSurvivalWins, completedSurvivalLevels >= wins {
+                unlock(achievement)
+            }
+        }
     }
 
     private func restoreAchievements(from defaults: UserDefaults) {
@@ -69,7 +82,7 @@ final class GameModel: ObservableObject {
             guard let data = value as? Data,
                   let runs = try? JSONDecoder().decode([GameResult].self, from: data) else { continue }
             if runs.contains(where: { $0.firstCrush != nil }) { unlock(.firstCrush) }
-            if runs.contains(where: { $0.balls >= 400 }) { unlock(.overload) }
+            if runs.contains(where: { $0.balls >= GameConfiguration.ballLimit }) { unlock(.overload) }
         }
         defaults.set(true, forKey: "importedRunAchievements")
     }

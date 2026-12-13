@@ -198,8 +198,8 @@ private struct AchievementsView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(details.title).font(.headline)
                             Text(details.goal).font(.subheadline).foregroundStyle(.secondary)
-                            if !earned && (achievement == .survivor || achievement == .unstoppable) {
-                                Text("\(model.completedSurvivalLevels) / \(achievement == .survivor ? 10 : 50) levels")
+                            if !earned, let wins = achievement.requiredSurvivalWins {
+                                Text("\(model.completedSurvivalLevels) / \(wins) levels completed")
                                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                             }
                         }
@@ -941,7 +941,7 @@ struct SettingsView: View {
                     }
                     if model.mode == .arenaFill {
                         Section("Capacity") {
-                            Stepper("Maximum balls: \(draft.maximumBalls)", value: $draft.maximumBalls, in: minimumCapacity...650, step: 25)
+                            Stepper("Maximum balls: \(draft.maximumBalls)", value: $draft.maximumBalls, in: minimumCapacity...GameConfiguration.ballLimit, step: 25)
                         }
                     }
                     Section {

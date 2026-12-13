@@ -1311,7 +1311,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
         if crushCount > 0, model?.sound == true { crushAudio.play(count: crushCount) }
         model?.balls = balls.count
-        if mode == .arenaFill, balls.count >= 400 { model?.unlock(.overload) }
+        if mode == .arenaFill, balls.count >= GameConfiguration.ballLimit { model?.unlock(.overload) }
         if mode == .survival, balls.isEmpty {
             finishTimedRun(at: elapsed)
         } else if pickedBallWasCrushed {
