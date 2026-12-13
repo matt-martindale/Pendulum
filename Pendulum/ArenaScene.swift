@@ -530,6 +530,17 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let colors = SurvivorColor.allCases
         let slots = colors.indices.shuffled()
         let spacing = arenaType == .piston ? square.width / 7 : config.ballRadius * 2 + 4
+        var startY = config.pivot.y + config.bladeLength + config.ballRadius + 14
+        if arenaType == .piston {
+            // The piston may be crossing the starting row when a color is picked.
+            let clearance = config.ballRadius + 2
+            let below = pistonHead.position.y - clearance
+            let above = pistonHead.position.y + pistonThickness + clearance
+            startY = C.center.y
+            if below < startY && startY < above {
+                startY = startY - below < above - startY ? below : above
+            }
+        }
         for slot in slots {
             if let crusher {
                 let angle = CGFloat(slot) * 2 * .pi / CGFloat(colors.count)
@@ -541,7 +552,6 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 continue
             }
             let offset = CGFloat(slot) - CGFloat(colors.count - 1) / 2
-            let startY = arenaType == .piston ? C.center.y : config.pivot.y + config.bladeLength + config.ballRadius + 14
             let point = CGPoint(x: C.center.x + offset * spacing, y: startY)
             let angle = CGFloat.random(in: (-CGFloat.pi / 3)...(CGFloat.pi / 3))
             let launchSpeed: CGFloat = 65
@@ -782,7 +792,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         lastWhooshImpact = impact
         whooshAudio.play(startTime: whooshPeak - remaining, restart: true)
     }
-    private func advancePiston() {
+    private func advancePiston(step: TimeInterval) {
         let fall = config.piston.descent
         let rise = config.piston.returnTime
         let impactTime = pistonTopHold + fall
@@ -798,12 +808,12 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         positionPiston(face: face)
         playWhoosh(impact: Int(clock / cycle), remaining: impactTime - phase)
 
-        if oldFace > bounds.minY, descent == 1, ascent == 0 {
+        if phase >= impactTime, phase - step < impactTime {
             for side: CGFloat in [-1, 1] {
                 let point = CGPoint(x: C.center.x + side * pistonHalfWidth, y: bounds.minY + 2)
                 emitParticles(at: point, color: .white, direction: .pi / 2 - side * 0.55, count: 8)
             }
-            if model?.sound == true { hammerAudio.play() }
+            if model?.phase == .running, model?.sound == true { hammerAudio.play() }
         }
         sweepPiston(from: oldFace, to: face)
     }
@@ -879,7 +889,8 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         #endif
         let running = model?.phase == .running
         let old = bladeAngle
-        if let crusher, running {
+        guard running || model?.phase == .ready else { return }
+        if let crusher {
             // Limit tip travel to about two points per collision check.
             let steps = max(1, Int(ceil(CGFloat(dt) * crusher.speed * crusher.outerRadius / 2)))
             for _ in 0..<steps {
@@ -899,10 +910,8 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             }
             beforePhysics = balls.mapValues { $0.position }
         } else if arenaType == .piston {
-            if running {
-                clock += dt
-                advancePiston()
-            }
+            clock += dt
+            advancePiston(step: dt)
         } else if arenaType == .round {
             clock += dt
             bladeAngle = hammerAngle(at: clock)
