@@ -87,6 +87,8 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
     private static let ballTextures = C.survivorPalette.map { makeBallTexture(color: $0) }
     private let preparation = DispatchGroup()
+    private var audioReady = false
+    private var soundEnabled: Bool { audioReady && model?.sound == true }
     private var firstFrameComplete = false
     private let crushAudio = GameSoundPlayer(resource: "pop", volume: 0.22, maximumPops: 10)
     private let hammerAudio = GameSoundPlayer(resource: "soft-hammer-thud", volume: 0.30)
@@ -119,21 +121,29 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     override func didMove(to view: SKView) {
         guard !configured else { return }; configured = true
         // Load in parallel with scene attachment, even when playback is muted.
+        let audio = DispatchGroup()
         preparation.enter()
         let textures = model?.mode == .survival ? [firstBallTexture] : Self.ballTextures
         SKTexture.preload(textures) { [preparation] in preparation.leave() }
         if let model, model.mode == .notes {
             crusher = SpinningCrusher(center: C.center, scale: CGFloat(model.noteSettings.sizePercent / 100), baseGlow: 5)
             updateCrusherSpeed(model.noteSettings.speedPercent)
-            crushAudio.prepare(in: preparation)
-            border = NoteBorder(arena: arenaType, box: square, count: model.noteCount, group: preparation)
+            crushAudio.prepare(in: audio)
+            border = NoteBorder(arena: arenaType, box: square, count: model.noteCount, group: audio)
         } else if arenaType == .vortex {
             crusher = SpinningCrusher(center: C.center, scale: CGFloat(config.spinnerSize / 100))
             updateCrusherSpeed(config.spinnerSpeed)
-            humAudio.prepareAmbient(in: preparation)
-            crushAudio.prepare(in: preparation)
+            humAudio.prepareAmbient(in: audio)
+            crushAudio.prepare(in: audio)
         } else {
-            for sound in [crushAudio, hammerAudio, whooshAudio] { sound.prepare(in: preparation) }
+            for sound in [crushAudio, hammerAudio, whooshAudio] { sound.prepare(in: audio) }
+        }
+        // Audio is optional. A stalled or failed player must never block the arena.
+        audio.notify(queue: .main) { [weak self] in
+            guard let self else { return }
+            let effectsReady = border?.ready ?? (arenaType == .vortex ? humAudio.isPrepared : (hammerAudio.isPrepared && whooshAudio.isPrepared))
+            audioReady = crushAudio.isPrepared && effectsReady
+            if audioReady { updateHum() }
         }
         view.preferredFramesPerSecond = 60
         installArena()
@@ -165,10 +175,6 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private func finishPreparing() {
         guard view != nil, let model, model.arenaType == arenaType,
               model.arenaConfiguration == config, model.arenaObstacles == obstacles else { return }
-        guard crushAudio.isPrepared, border?.ready ?? (arenaType == .vortex ? humAudio.isPrepared : (hammerAudio.isPrepared && whooshAudio.isPrepared)) else {
-            model.audioPreparationFailed = true
-            return
-        }
         prepareHaptics()
         resourcesReady = true
         model.resourcesReady = true
@@ -884,7 +890,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
     private func updateHum() {
         guard arenaType == .vortex else { return }
-        if active && model?.phase == .running && model?.sound == true {
+        if active && model?.phase == .running && soundEnabled {
             let session = humSession
             humAudio.playAmbient { [weak self] gain, duration in
                 guard let self, self.humSession == session else { return }
@@ -963,7 +969,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         playWhoosh(impact: impact, remaining: remaining)
     }
     private func playWhoosh(impact: Int, remaining: TimeInterval) {
-        guard model?.phase == .running, model?.sound == true else { return }
+        guard model?.phase == .running, soundEnabled else { return }
         let whooshPeak: TimeInterval = 0.52
         guard remaining > 0, remaining <= whooshPeak, lastWhooshImpact != impact else { return }
         lastWhooshImpact = impact
@@ -990,7 +996,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 let point = CGPoint(x: C.center.x + side * pistonHalfWidth, y: bounds.minY + 2)
                 emitParticles(at: point, color: .white, direction: .pi / 2 - side * 0.55, count: 8)
             }
-            if model?.phase == .running, model?.sound == true { hammerAudio.play() }
+            if model?.phase == .running, soundEnabled { hammerAudio.play() }
         }
         sweepPiston(from: oldFace, to: face)
     }
@@ -1124,7 +1130,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             let face = bladeAngle + side * config.bladeHalfAngle
             emitParticles(at: polar(face, config.bladeLength * 0.9),
                           color: .white, direction: side > 0 ? 3 * .pi / 4 : .pi / 4, count: 12)
-            if model?.phase == .running, model?.sound == true { hammerAudio.play() }
+            if model?.phase == .running, soundEnabled { hammerAudio.play() }
         }
         guard running else { return }
         elapsed = runTime()
@@ -1182,7 +1188,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         guard model?.phase == .running else { return }
         if let border, let model {
             if contact.bodyA.node === border.node || contact.bodyB.node === border.node {
-                border.hit(contact.contactPoint, model: model)
+                border.hit(contact.contactPoint, model: model, soundEnabled: soundEnabled)
             }
             return
         }
@@ -1467,7 +1473,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             if elapsed-lastFeedback>0.15 { if model?.haptics==true { feedback.impactOccurred(intensity:0.45); feedback.prepare() }; lastFeedback=elapsed }
             #endif
         }
-        if crushCount > 0, model?.sound == true { crushAudio.play(count: crushCount) }
+        if crushCount > 0, soundEnabled { crushAudio.play(count: crushCount) }
         model?.balls = balls.count
         if mode == .arenaFill, balls.count >= GameConfiguration.ballLimit { model?.unlock(.overload) }
         if mode == .survival, balls.isEmpty {
@@ -1784,7 +1790,7 @@ private final class NoteBorder {
         }
     }
 
-    func hit(_ p: CGPoint, model: GameModel) {
+    func hit(_ p: CGPoint, model: GameModel, soundEnabled: Bool) {
         var nearest = CGFloat.infinity
         var position: CGFloat = 0
         for i in vertices.indices {
@@ -1806,7 +1812,7 @@ private final class NoteBorder {
         labels[index].fontColor = color
         model.litNotes = lit.count
         if lit.count == 64 { model.unlock(.perfectHarmony) }
-        if model.sound { tones[index].play() }
+        if soundEnabled { tones[index].play() }
     }
 }
 

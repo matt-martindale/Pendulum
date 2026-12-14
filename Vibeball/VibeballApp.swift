@@ -357,7 +357,7 @@ struct ContentView: View {
                 } else if model.mode != .survival, config != model.configuration {
                     model.apply(config)
                     if model.hasRunInProgress {
-                        arena.updatePhysics(config)
+                        arena.updatePhysics(model.configuration)
                     } else {
                         rebuildArena()
                     }
@@ -396,20 +396,15 @@ struct ContentView: View {
         .allowsHitTesting(model.resourcesReady)
         .accessibilityHidden(!model.resourcesReady)
         .overlay {
-            if !model.resourcesReady && (!hasLoadedArena || model.audioPreparationFailed) {
+            if !model.resourcesReady && !hasLoadedArena {
                 ZStack {
                     Color(uiColor: C.background).ignoresSafeArea()
-                    if !reduceMotion && !model.audioPreparationFailed {
+                    if !reduceMotion {
                         LoadingBall().ignoresSafeArea()
                     }
                     VStack(spacing: 20) {
                         Text("V I B E B A L L").accessibilityLabel("VIBEBALL").font(.headline).foregroundStyle(.white)
-                        if model.audioPreparationFailed {
-                            Text("Couldn’t prepare game audio.")
-                            Button("Try Again", action: rebuildArena).buttonStyle(.bordered)
-                        } else {
-                            ProgressView("Preparing arena…").tint(.white)
-                        }
+                        ProgressView("Preparing arena…").tint(.white)
                     }
                     .foregroundStyle(.secondary)
                 }
@@ -508,7 +503,6 @@ struct ContentView: View {
     }
     private func rebuildArena() {
         model.resourcesReady = false
-        model.audioPreparationFailed = false
         arena = ArenaScene(model: model)
         arena.setActive(arenaActive)
     }
@@ -955,11 +949,11 @@ struct SettingsView: View {
                     }
                     if model.mode == .arenaFill {
                         Section("Capacity") {
-                            Stepper("Maximum balls: \(draft.maximumBalls)", value: $draft.maximumBalls, in: minimumCapacity...GameConfiguration.ballLimit, step: 25)
+                            Stepper("Maximum balls: \(draft.maximumBalls)", value: $draft.maximumBalls, in: model.minimumCapacity...GameConfiguration.ballLimit, step: 25)
                         }
                     }
                     Section {
-                        Button("Restore default physics", role: .destructive) { draft = .defaults }
+                        Button("Restore default physics", role: .destructive) { draft = model.safeConfiguration(.defaults) }
                     }
                 }
                 Section("About") {
@@ -997,11 +991,6 @@ struct SettingsView: View {
                 Text("Changing the pad count or obstacle size clears the balls, lit pads, and timer.")
             }
         }
-    }
-
-    private var minimumCapacity: Int {
-        guard model.mode == .arenaFill, model.hasRunInProgress else { return 50 }
-        return max(50, (model.balls / 25 + 1) * 25)
     }
 
     private func degrees(_ value: Binding<CGFloat>) -> Binding<Double> {

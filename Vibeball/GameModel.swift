@@ -115,7 +115,6 @@ final class GameModel: ObservableObject {
     @Published private(set) var configuration: GameConfiguration
     @Published var showPlacementHint: Bool
     @Published var resourcesReady = false
-    @Published var audioPreparationFailed = false
     @Published var phase: Phase = .ready
     @Published var mode: Mode = .arenaFill
     @Published private(set) var manualArena: Arena = .round
@@ -271,7 +270,20 @@ final class GameModel: ObservableObject {
         best = d.double(forKey: "best" + recordSuffix)
         history = (try? JSONDecoder().decode([GameResult].self, from: d.data(forKey: "history" + recordSuffix) ?? Data())) ?? []
     }
-    func apply(_ config: GameConfiguration) {
+    var minimumCapacity: Int {
+        guard mode == .arenaFill, hasRunInProgress else { return 50 }
+        return min(GameConfiguration.ballLimit, max(50, (balls / 25 + 1) * 25))
+    }
+
+    func safeConfiguration(_ proposed: GameConfiguration) -> GameConfiguration {
+        guard mode == .arenaFill, hasRunInProgress, proposed.maximumBalls <= balls else { return proposed }
+        var adjusted = proposed
+        adjusted.maximumBalls = max(configuration.maximumBalls, minimumCapacity)
+        return adjusted
+    }
+
+    func apply(_ proposed: GameConfiguration) {
+        let config = safeConfiguration(proposed)
         guard mode != .survival, configuration != config else { return }
         configuration = config
         let d = UserDefaults.standard
