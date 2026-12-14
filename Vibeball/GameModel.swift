@@ -30,7 +30,11 @@ struct NoteSettings: Equatable {
 }
 
 enum Achievement: String, CaseIterable {
-    case firstCrush, overload, survivor, veteran, againstAllOdds, perfectHarmony, unstoppable
+    case firstCrush, instantSquish, overload, survivor, veteran, againstAllOdds, perfectHarmony, unstoppable
+
+    static func qualifiesForInstantSquish(_ elapsed: TimeInterval) -> Bool {
+        (0...0.05).contains(elapsed)
+    }
 
     var requiredSurvivalWins: Int? {
         switch self {
@@ -44,6 +48,7 @@ enum Achievement: String, CaseIterable {
     var details: (title: String, goal: String) {
         switch self {
         case .firstCrush: return ("First Crush", "Crush your first ball.")
+        case .instantSquish: return ("Instant Squish", "Get your ball crushed within 0.05 seconds of launch.")
         case .overload: return ("Overload", "Reach \(GameConfiguration.ballLimit) balls in Sandbox.")
         case .survivor: return ("Survivor", "Beat 10 Survival levels.")
         case .veteran: return ("Veteran", "Reach level 25 in Survival.")
@@ -76,15 +81,18 @@ final class GameModel: ObservableObject {
     private func restoreAchievements(from defaults: UserDefaults) {
         achievements = Set((defaults.stringArray(forKey: "achievements") ?? []).compactMap(Achievement.init(rawValue:)))
         checkSurvivalAchievements()
-        guard !defaults.bool(forKey: "importedRunAchievements") else { return }
+        guard !defaults.bool(forKey: "importedRunAchievements.v2") else { return }
         // Sandbox history is stored separately for each arena and configuration.
         for (key, value) in defaults.dictionaryRepresentation() where key.hasPrefix("history") {
             guard let data = value as? Data,
                   let runs = try? JSONDecoder().decode([GameResult].self, from: data) else { continue }
             if runs.contains(where: { $0.firstCrush != nil }) { unlock(.firstCrush) }
+            if runs.contains(where: { $0.firstCrush.map(Achievement.qualifiesForInstantSquish) == true }) {
+                unlock(.instantSquish)
+            }
             if runs.contains(where: { $0.balls >= GameConfiguration.ballLimit }) { unlock(.overload) }
         }
-        defaults.set(true, forKey: "importedRunAchievements")
+        defaults.set(true, forKey: "importedRunAchievements.v2")
     }
 
     enum Arena: String, CaseIterable {

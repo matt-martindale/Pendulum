@@ -1450,6 +1450,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 firstCrush = elapsed
                 model?.unlock(.firstCrush)
             }
+            if (isLastBallStanding ? id == pickedID : id == 0), Achievement.qualifiesForInstantSquish(elapsed) {
+                model?.unlock(.instantSquish)
+            }
             if mode == .notes || (mode == .arenaFill && arenaType == .vortex) {
                 let limit = mode == .notes ? GameModel.noteBallLimit : config.maximumBalls
                 splitCrusherBall(at: n.position, limit: limit)
