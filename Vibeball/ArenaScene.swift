@@ -20,7 +20,8 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private weak var floorBody: SKPhysicsBody?
     private var floorContacts: Set<Int> = []
     private var landings: [Int: LandingStreak] = [:]
-    private var lowBounceSince: [Int: TimeInterval] = [:]
+    private let bounceTolerance: CGFloat = 12
+    private var lowBounces: [Int: (since: TimeInterval, anchorX: CGFloat)] = [:]
     private var beforePhysics: [Int: CGPoint] = [:]
     private var border: NoteBorder?
     private let arenaLayer = SKNode()
@@ -1278,9 +1279,25 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
     }
     private func resetBounceTracking() {
-        lowBounceSince.removeAll()
+        lowBounces.removeAll()
         floorContacts.removeAll()
         landings.removeAll()
+    }
+
+    private func checkStationaryBounces(_ id: Int, at p: CGPoint, body: SKPhysicsBody) {
+        // A moving ball can return to its original landing spot after a wall bounce.
+        // Discard both histories during travel, even between floor contacts.
+        guard abs(body.velocity.dx) <= 24 else {
+            lowBounces[id] = nil
+            landings[id] = nil
+            return
+        }
+        if let streak = landings[id], abs(p.x - streak.anchorX) > bounceTolerance {
+            landings[id] = nil
+        }
+        let reach = crusher?.outerRadius ?? config.arenaRadius / 2
+        checkLowBounce(id, at: p, body: body, reach: reach)
+        checkRepeatedLanding(id, at: p, body: body)
     }
 
     // Wait for SpriteKit to resolve the collision before redirecting the rebound.
@@ -1294,7 +1311,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
         let velocity = body.velocity
         guard velocity.dy > 0 else { return }
-        guard var streak = landings[id], abs(p.x - streak.anchorX) <= 12 else {
+        guard var streak = landings[id] else {
             landings[id] = LandingStreak(anchorX: p.x)
             return
         }
@@ -1306,6 +1323,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             return
         }
         landings[id] = nil
+        lowBounces[id] = nil
         let speed = hypot(velocity.dx, velocity.dy)
         let angle = CGFloat.random(in: 15...30) * .pi / 180
         let inward: CGFloat = p.x < C.center.x ? 1 : -1
@@ -1315,14 +1333,14 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     // Restore energy separately for balls that no longer bounce high enough.
     private func checkLowBounce(_ id: Int, at p: CGPoint, body: SKPhysicsBody, reach: CGFloat) {
         guard config.gravityEnabled, p.y < C.center.y - reach else {
-            lowBounceSince[id] = nil
+            lowBounces[id] = nil
             return
         }
-        guard let since = lowBounceSince[id] else {
-            lowBounceSince[id] = elapsed
+        guard let low = lowBounces[id], abs(p.x - low.anchorX) <= bounceTolerance else {
+            lowBounces[id] = (elapsed, p.x)
             return
         }
-        guard elapsed - since >= 1.5 else { return }
+        guard elapsed - low.since >= 1.5 else { return }
         let radius = config.ballRadius
         if arenaType == .piston {
             // Include sloped corners, but don't launch into a low piston head.
@@ -1339,7 +1357,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         landings[id] = nil
         body.isResting = false
         body.velocity = CGVector(dx: (C.center.x - p.x) / riseTime, dy: 2 * height / riseTime)
-        lowBounceSince[id] = nil
+        lowBounces[id] = nil
     }
 
     override func didSimulatePhysics() {
@@ -1369,20 +1387,13 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 }
                 if position != ball.position { ball.position = position }
                 if velocity != body.velocity { body.velocity = velocity }
-                if arenaType == .vortex {
-                    checkLowBounce(id, at: position, body: body, reach: crusher.outerRadius)
-                }
             } else if pinched(ball.position) {
                 pending.insert(id)
                 continue
             }
             if border == nil { contain(ball, body: body, paddleX: paddleX, paddleY: paddleY) }
             if config.gravityEnabled && (arenaType == .piston || arenaType == .vortex) {
-                checkRepeatedLanding(id, at: ball.position, body: body)
-            }
-            if arenaType == .piston && config.gravityEnabled {
-                // The piston sweeps the full height, so use the bottom quarter as the low zone.
-                checkLowBounce(id, at: ball.position, body: body, reach: config.arenaRadius / 2)
+                checkStationaryBounces(id, at: ball.position, body: body)
             }
             if arenaType == .piston, pistonRiders.contains(id) {
                 let offset = ball.position.x - C.center.x
@@ -1427,7 +1438,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
         for id in ids {
             guard balls.count<config.maximumBalls, let n=balls.removeValue(forKey:id) else { continue }
-            lowBounceSince[id] = nil
+            lowBounces[id] = nil
             landings[id] = nil
             crushCount += 1
             if isLastBallStanding, id == pickedID { pickedBallWasCrushed = true }

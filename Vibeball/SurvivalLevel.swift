@@ -252,14 +252,14 @@ final class SurvivalLevel {
             arenaRadius: 180),
 
         // Level 49 · 7% survived
-        .piston(seconds: 18, descentTime: 0.5, returnTime: 1.5,
-            ballSize: 10, gravity: -8, restitution: 0.96,
-            sideLength: 360, headWidth: 56, headThickness: 22, cornerAngle: 50, cornerReach: 25),
-
-        // Level 50 · 6% survived
         .pendulum(seconds: 30, swingDuration: 0.85, swingAngleDegrees: 43,
             ballSize: 10, ballSpeed: 295, restitution: 0.65,
             arenaRadius: 166, hubRadius: 30, bladeHalfAngleDegrees: 8, bladeLength: 142, obstacles: funnel),
+
+        // Level 50 · 6% survived
+        .piston(seconds: 18, descentTime: 0.5, returnTime: 1.5,
+            ballSize: 10, gravity: -8, restitution: 0.96,
+            sideLength: 360, headWidth: 56, headThickness: 22, cornerAngle: 50, cornerReach: 25),
     ]
 
     // MARK: - Bumper layouts (offsets from arena center in points)
