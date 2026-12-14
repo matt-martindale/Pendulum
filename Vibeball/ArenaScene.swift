@@ -92,7 +92,6 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private var firstFrameComplete = false
     private let crushAudio = GameSoundPlayer(resource: "pop", volume: 0.22, maximumPops: 10)
     private let hammerAudio = GameSoundPlayer(resource: "soft-hammer-thud", volume: 0.30)
-    private var humSession = 0
     private let humAudio = GameSoundPlayer(resource: "electric-hum", volume: 0.3)
     private let whooshAudio = GameSoundPlayer(resource: "whoosh", volume: 0.22)
     private var lastWhooshImpact: Int?
@@ -890,20 +889,26 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
     private func updateHum() {
         guard arenaType == .vortex else { return }
-        if active && model?.phase == .running && soundEnabled {
-            let session = humSession
-            humAudio.playAmbient { [weak self] gain, duration in
-                guard let self, self.humSession == session else { return }
-                self.crusher?.fadeGlow(to: CGFloat(gain), duration: duration)
-            }
-        } else {
-            stopHum()
-        }
+        guard active, model?.phase == .running else { stopHum(); return }
+        pulseVortex(rising: true)
+    }
+
+    // The scene drives both fades so the glow continues without an audio player.
+    private func pulseVortex(rising: Bool) {
+        let duration = TimeInterval.random(in: 3...6)
+        let gain = Float.random(in: rising ? 0.70...1.0 : 0.0...0.08)
+        let hold = TimeInterval.random(in: rising ? 0.2...1.2 : 1...4)
+        crusher?.fadeGlow(to: CGFloat(gain), duration: duration)
+        if soundEnabled { humAudio.fadeAmbient(to: gain, duration: duration) }
+        run(.sequence([
+            .wait(forDuration: duration + hold),
+            .run { [weak self] in self?.pulseVortex(rising: !rising) }
+        ]), withKey: "vortexPulse")
     }
 
     private func stopHum() {
         guard arenaType == .vortex else { return }
-        humSession += 1
+        removeAction(forKey: "vortexPulse")
         humAudio.stop()
         crusher?.clearGlow()
     }
@@ -1505,7 +1510,6 @@ private final class GameSoundPlayer {
     private let maximumPops: Int
     private var players: [AVAudioPlayer] = []
     private var playingIndex: Int?
-    private var nextFade: DispatchWorkItem?
     private let gate = DispatchSemaphore(value: 1)
 
     init(resource: String, volume: Float, maximumPops: Int = 1) {
@@ -1646,36 +1650,20 @@ private final class GameSoundPlayer {
         return data
     }
 
-    private typealias FadeHandler = @MainActor @Sendable (Float, TimeInterval) -> Void
-
-    func playAmbient(onFade: @escaping @MainActor @Sendable (Float, TimeInterval) -> Void) {
+    func fadeAmbient(to gain: Float, duration: TimeInterval) {
         queue.async { [self] in
-            guard let player = players.first, !player.isPlaying else { return }
-            nextFade?.cancel()
-            player.volume = 0
-            guard player.play() else { return }
-            playingIndex = 0
-            fadeAmbient(rising: true, onFade: onFade)
+            guard let player = players.first else { return }
+            if !player.isPlaying {
+                player.volume = 0
+                guard player.play() else { return }
+                playingIndex = 0
+            }
+            player.setVolume(volume * gain, fadeDuration: duration)
         }
-    }
-
-    // Schedule independently of the audio loop so the swells never repeat on a fixed beat.
-    private func fadeAmbient(rising: Bool, onFade: @escaping FadeHandler) {
-        guard let player = players.first, player.isPlaying else { return }
-        let duration = TimeInterval.random(in: 3...6)
-        let gain = Float.random(in: rising ? 0.70...1.0 : 0.0...0.08)
-        player.setVolume(volume * gain, fadeDuration: duration)
-        DispatchQueue.main.async { onFade(gain, duration) }
-        let hold = TimeInterval.random(in: rising ? 0.2...1.2 : 1...4)
-        let work = DispatchWorkItem { [weak self] in self?.fadeAmbient(rising: !rising, onFade: onFade) }
-        nextFade = work
-        queue.asyncAfter(deadline: .now() + duration + hold, execute: work)
     }
 
     func stop() {
         queue.async { [self] in
-            nextFade?.cancel()
-            nextFade = nil
             guard let playingIndex else { return }
             players[playingIndex].stop()
             self.playingIndex = nil
