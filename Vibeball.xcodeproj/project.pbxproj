@@ -17,6 +17,7 @@
 		AF6289402B89064E26F76131 /* soft-hammer-thud.wav in Resources */ = {isa = PBXBuildFile; fileRef = 779931E14D588782C85EEFA5 /* soft-hammer-thud.wav */; };
 		B53C98B704964943AE33054F /* SurvivalLevel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF63493BB05643EC9465AF81 /* SurvivalLevel.swift */; };
 		C8A5DD6830CE61F900168A85 /* electric-hum.wav in Resources */ = {isa = PBXBuildFile; fileRef = C8A5DD6730CE61F900168A85 /* electric-hum.wav */; };
+		C8A5DD6A30D09B9A00168A85 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C8A5DD6930D09B9A00168A85 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -31,6 +32,7 @@
 		AF63493BB05643EC9465AF81 /* SurvivalLevel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurvivalLevel.swift; sourceTree = "<group>"; };
 		BFFA5B6A06A08A8489C03DB8 /* VibeballApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibeballApp.swift; sourceTree = "<group>"; };
 		C8A5DD6730CE61F900168A85 /* electric-hum.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "electric-hum.wav"; sourceTree = "<group>"; };
+		C8A5DD6930D09B9A00168A85 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -82,6 +84,7 @@
 				C8A5DD6630CE61E100168A85 /* Sound assets */,
 				2ECFD8C21CA374132376429C /* GameModel.swift */,
 				42C6D7D53F82C2B5495B84AB /* Assets.xcassets */,
+				C8A5DD6930D09B9A00168A85 /* PrivacyInfo.xcprivacy */,
 			);
 			path = Vibeball;
 			sourceTree = "<group>";
@@ -136,6 +139,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C8A5DD6A30D09B9A00168A85 /* PrivacyInfo.xcprivacy in Resources */,
 				C8A5DD6830CE61F900168A85 /* electric-hum.wav in Resources */,
 				AF6289402B89064E26F76131 /* soft-hammer-thud.wav in Resources */,
 				20146F51CA92D3D5E2053A43 /* pop.wav in Resources */,
@@ -178,7 +182,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.pendulum;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.vibeball;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
@@ -213,7 +217,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.pendulum;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.vibeball;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";

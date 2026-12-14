@@ -53,7 +53,7 @@ final class SurvivalLevel {
 
         // Level 9 · 58% survived
         .vortex(seconds: 20, sizePercent: 75, speedPercent: 175,
-            ballSize: 5, ballSpeed: 65, restitution: 0.95,
+            ballSize: 5, ballSpeed: 65, gravity: -4, restitution: 0.95,
             arenaRadius: 190, obstacles: gate),
 
         // Level 10 · 57% survived
