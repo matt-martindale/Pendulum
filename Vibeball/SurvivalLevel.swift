@@ -77,7 +77,7 @@ final class SurvivalLevel {
             arenaRadius: 166, hubRadius: 30, bladeHalfAngleDegrees: 17, bladeLength: 128),
 
         // Level 14 · 52% survived
-        .piston(seconds: 8, descentTime: 0.65, returnTime: 2.4,
+        .piston(seconds: 16, descentTime: 0.65, returnTime: 2.4,
             ballSize: 9, ballSpeed: 65, restitution: 0.65,
             sideLength: 360, headWidth: 45, headThickness: 35, cornerAngle: 30, cornerReach: 24, obstacles: staggered),
 
@@ -212,7 +212,7 @@ final class SurvivalLevel {
             sideLength: 360, headWidth: 56, headThickness: 22, cornerAngle: 50, cornerReach: 25),
 
         // Level 41 · 17% survived
-        .vortex(seconds: 20, sizePercent: 105, speedPercent: 55,
+        .vortex(seconds: 25, sizePercent: 105, speedPercent: 55,
             ballSize: 8, ballSpeed: 295, restitution: 0.95,
             arenaRadius: 166, obstacles: gate),
 
@@ -222,7 +222,7 @@ final class SurvivalLevel {
             arenaRadius: 180, hubRadius: 23, bladeHalfAngleDegrees: 8, bladeLength: 142, obstacles: funnel),
 
         // Level 43 · 15% survived
-        .piston(seconds: 30, descentTime: 0.65, returnTime: 2.4,
+        .piston(seconds: 22, descentTime: 0.65, returnTime: 2.4,
             ballSize: 10, ballSpeed: 260, restitution: 1,
             sideLength: 360, headWidth: 45, headThickness: 35, cornerAngle: 30, cornerReach: 24, obstacles: ramps),
 
@@ -247,19 +247,19 @@ final class SurvivalLevel {
             sideLength: 360, headWidth: 27, headThickness: 32, cornerAngle: 55, cornerReach: 46, obstacles: sides),
 
         // Level 48 · 8% survived
-        .vortex(seconds: 9, sizePercent: 140, speedPercent: 105,
+        .vortex(seconds: 13, sizePercent: 140, speedPercent: 105,
             ballSize: 8, gravity: -18, restitution: 0.8,
             arenaRadius: 180),
 
         // Level 49 · 7% survived
-        .pendulum(seconds: 17, swingDuration: 0.85, swingAngleDegrees: 43,
-            ballSize: 10, ballSpeed: 295, restitution: 0.65,
-            arenaRadius: 166, hubRadius: 30, bladeHalfAngleDegrees: 8, bladeLength: 142, obstacles: funnel),
+        .piston(seconds: 18, descentTime: 0.5, returnTime: 1.5,
+            ballSize: 10, gravity: -8, restitution: 0.96,
+            sideLength: 360, headWidth: 56, headThickness: 22, cornerAngle: 50, cornerReach: 25),
 
         // Level 50 · 6% survived
-        .piston(seconds: 12, descentTime: 1.1, returnTime: 1.5,
-            ballSize: 4, gravity: -8, restitution: 0.96,
-            sideLength: 360, headWidth: 56, headThickness: 22, cornerAngle: 50, cornerReach: 25),
+        .pendulum(seconds: 30, swingDuration: 0.85, swingAngleDegrees: 43,
+            ballSize: 10, ballSpeed: 295, restitution: 0.65,
+            arenaRadius: 166, hubRadius: 30, bladeHalfAngleDegrees: 8, bladeLength: 142, obstacles: funnel),
     ]
 
     // MARK: - Bumper layouts (offsets from arena center in points)

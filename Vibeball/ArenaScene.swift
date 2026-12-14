@@ -90,7 +90,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private let crushAudio = GameSoundPlayer(resource: "pop", volume: 0.22, maximumPops: 10)
     private let hammerAudio = GameSoundPlayer(resource: "soft-hammer-thud", volume: 0.30)
     private var humSession = 0
-    private let humAudio = GameSoundPlayer(resource: "electric-hum", volume: 0.055)
+    private let humAudio = GameSoundPlayer(resource: "electric-hum", volume: 0.3)
     private let whooshAudio = GameSoundPlayer(resource: "whoosh", volume: 0.22)
     private var lastWhooshImpact: Int?
     private var bladeAngle: CGFloat = 0
