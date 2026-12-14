@@ -184,11 +184,25 @@ private struct AchievementsView: View {
     var body: some View {
         NavigationStack {
             List {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("\(model.achievements.count) of \(Achievement.allCases.count) unlocked")
-                        .font(.headline)
-                    ProgressView(value: Double(model.achievements.count), total: Double(Achievement.allCases.count))
-                        .tint(.pink)
+                HStack(spacing: 14) {
+                    let complete = model.achievements.count == Achievement.allCases.count
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("\(model.achievements.count) of \(Achievement.allCases.count) unlocked")
+                            .font(.headline)
+                        ProgressView(value: Double(model.achievements.count), total: Double(Achievement.allCases.count))
+                            .tint(complete ? Color.achievementGold : Color.pink)
+                    }
+                    Image(systemName: "trophy.fill")
+                        .font(.largeTitle)
+                        .foregroundStyle(LinearGradient(
+                            colors: complete
+                                ? [Color(red: 0.15, green: 0.36, blue: 0.91),
+                                    Color(red: 0.48, green: 0.19, blue: 0.88)]
+                                : [.gray.opacity(0.55)],
+                            startPoint: .top, endPoint: .bottom
+                        ))
+                        .shadow(color: complete ? Color.indigo.opacity(0.65) : .clear, radius: 6)
+                        .accessibilityLabel(complete ? "Master trophy unlocked" : "Master trophy locked")
                 }
                 .padding(.vertical, 6)
                 ForEach(Achievement.allCases, id: \.self) { achievement in
