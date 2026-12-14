@@ -962,6 +962,18 @@ struct SettingsView: View {
                         Button("Restore default physics", role: .destructive) { draft = .defaults }
                     }
                 }
+                Section("About") {
+                    Link(destination: URL(string: "https://matt-martindale.github.io/VibeBall/privacy/")!) {
+                        LabeledContent("Privacy Policy") { Image(systemName: "arrow.up.right") }
+                    }
+                    Link(destination: URL(string: "https://matt-martindale.github.io/VibeBall/support/")!) {
+                        LabeledContent("Contact Support") { Image(systemName: "arrow.up.right") }
+                    }
+                    if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+                       let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
+                        LabeledContent("Version", value: "\(version) (\(build))")
+                    }
+                }
             }
             .navigationTitle("Settings")
             .toolbar {
