@@ -9,8 +9,6 @@
 /* Begin PBXBuildFile section */
 		20146F51CA92D3D5E2053A43 /* pop.wav in Resources */ = {isa = PBXBuildFile; fileRef = 3EE762D60DECEA76B009B8A0 /* pop.wav */; };
 		2875CDE2830CAFB86E7AFD4E /* GameModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ECFD8C21CA374132376429C /* GameModel.swift */; };
-		2F3B3E170C2BE6AC5105D182 /* AudioSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE39CD050D167D5B55164084 /* AudioSessionManager.swift */; };
-		38428867DD077AA9011BD388 /* hammer-thud.wav in Resources */ = {isa = PBXBuildFile; fileRef = EFD13041D1FACB32C3ED9D28 /* hammer-thud.wav */; };
 		4C905D97F0A66C87260219BC /* whoosh.wav in Resources */ = {isa = PBXBuildFile; fileRef = 87806E6F0F38189F5A054862 /* whoosh.wav */; };
 		518B502B29A71A042F207B2D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 42C6D7D53F82C2B5495B84AB /* Assets.xcassets */; };
 		6BFC58083A9258F63B2353C3 /* ArenaScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90DC82425FF4C198B3A0896A /* ArenaScene.swift */; };
@@ -30,11 +28,9 @@
 		779931E14D588782C85EEFA5 /* soft-hammer-thud.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "soft-hammer-thud.wav"; sourceTree = "<group>"; };
 		87806E6F0F38189F5A054862 /* whoosh.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = whoosh.wav; sourceTree = "<group>"; };
 		90DC82425FF4C198B3A0896A /* ArenaScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArenaScene.swift; sourceTree = "<group>"; };
-		AE39CD050D167D5B55164084 /* AudioSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSessionManager.swift; sourceTree = "<group>"; };
 		AF63493BB05643EC9465AF81 /* SurvivalLevel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurvivalLevel.swift; sourceTree = "<group>"; };
 		BFFA5B6A06A08A8489C03DB8 /* VibeballApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibeballApp.swift; sourceTree = "<group>"; };
 		C8A5DD6730CE61F900168A85 /* electric-hum.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "electric-hum.wav"; sourceTree = "<group>"; };
-		EFD13041D1FACB32C3ED9D28 /* hammer-thud.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "hammer-thud.wav"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -69,7 +65,6 @@
 			isa = PBXGroup;
 			children = (
 				3EE762D60DECEA76B009B8A0 /* pop.wav */,
-				EFD13041D1FACB32C3ED9D28 /* hammer-thud.wav */,
 				779931E14D588782C85EEFA5 /* soft-hammer-thud.wav */,
 				87806E6F0F38189F5A054862 /* whoosh.wav */,
 				C8A5DD6730CE61F900168A85 /* electric-hum.wav */,
@@ -87,7 +82,6 @@
 				C8A5DD6630CE61E100168A85 /* Sound assets */,
 				2ECFD8C21CA374132376429C /* GameModel.swift */,
 				42C6D7D53F82C2B5495B84AB /* Assets.xcassets */,
-				AE39CD050D167D5B55164084 /* AudioSessionManager.swift */,
 			);
 			path = Vibeball;
 			sourceTree = "<group>";
@@ -143,7 +137,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				C8A5DD6830CE61F900168A85 /* electric-hum.wav in Resources */,
-				38428867DD077AA9011BD388 /* hammer-thud.wav in Resources */,
 				AF6289402B89064E26F76131 /* soft-hammer-thud.wav in Resources */,
 				20146F51CA92D3D5E2053A43 /* pop.wav in Resources */,
 				518B502B29A71A042F207B2D /* Assets.xcassets in Resources */,
@@ -163,7 +156,6 @@
 				6BFC58083A9258F63B2353C3 /* ArenaScene.swift in Sources */,
 				795624C4895C59FEC099D359 /* GameConfiguration.swift in Sources */,
 				B53C98B704964943AE33054F /* SurvivalLevel.swift in Sources */,
-				2F3B3E170C2BE6AC5105D182 /* AudioSessionManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

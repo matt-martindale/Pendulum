@@ -744,7 +744,7 @@ struct ContentView: View {
                     .font(.system(size: 44))
                     .foregroundStyle(won ? Color.yellow : Color.pink)
                     .accessibilityHidden(true)
-                Text(won ? "You won Level \(model.survivalLevel)!" : "Your ball was squished")
+                Text(won ? "You beat Level \(model.survivalLevel)!" : "Your ball was squished")
                     .font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Text(GameModel.format(model.elapsed))
                     .font(.title.monospacedDigit())
