@@ -59,6 +59,11 @@ enum Achievement: String, CaseIterable {
     }
 }
 
+// Frequent timer ticks only invalidate views that display the clock.
+final class RunClock: ObservableObject {
+    @Published var elapsed: Double = 0
+}
+
 final class GameModel: ObservableObject {
     @Published private(set) var achievements: Set<Achievement> = []
 
@@ -153,7 +158,11 @@ final class GameModel: ObservableObject {
     @Published var survivorPick: SurvivorColor?
     @Published var survivingColor: SurvivorColor?
     @Published var showingSurvivorLoss = false
-    @Published var elapsed: Double = 0
+    let clock = RunClock()
+    var elapsed: Double {
+        get { clock.elapsed }
+        set { clock.elapsed = newValue }
+    }
     @Published var balls = 0
     @Published var best: Double
     @Published var history: [GameResult]

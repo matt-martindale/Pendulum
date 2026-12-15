@@ -144,7 +144,6 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             audioReady = crushAudio.isPrepared && effectsReady
             if audioReady { updateHum() }
         }
-        view.preferredFramesPerSecond = 60
         installArena()
     }
     private func installArena() {
@@ -1384,7 +1383,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let paddleX = cos(paddleAngle)
         let paddleY = sin(paddleAngle)
         // Use continuous collision checks when a ball can cross its radius in a frame.
-        let preciseSpeed = config.ballRadius * CGFloat(view?.preferredFramesPerSecond ?? 60)
+        // Keep the original collision threshold even when ProMotion requests 120 Hz.
+        // The display may deliver fewer frames than requested.
+        let preciseSpeed = config.ballRadius * 60
         let preciseSpeedSquared = preciseSpeed * preciseSpeed
         let targetSpeedSquared = config.zeroGravityLaunchSpeed * config.zeroGravityLaunchSpeed
         for (id, ball) in balls where !pending.contains(id) {

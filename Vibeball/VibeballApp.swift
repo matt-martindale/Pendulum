@@ -237,6 +237,26 @@ private struct AchievementsView: View {
     }
 }
 
+private struct RunTimer: View {
+    @ObservedObject var clock: RunClock
+
+    var body: some View {
+        Text(GameModel.format(clock.elapsed))
+            .font(.system(size: 46, weight: .semibold, design: .rounded))
+            .monospacedDigit()
+            .contentTransition(.identity)
+    }
+}
+
+private struct SurvivalProgress: View {
+    @ObservedObject var clock: RunClock
+    let target: TimeInterval
+
+    var body: some View {
+        ProgressView(value: min(clock.elapsed / target, 1))
+    }
+}
+
 struct ContentView: View {
     @StateObject private var model: GameModel
     @State private var arena: ArenaScene
@@ -283,7 +303,7 @@ struct ContentView: View {
                     Button { showSettings = true } label: { Image(systemName:"gearshape").frame(width:44,height:44) }.accessibilityLabel("Settings").disabled(!model.resourcesReady)
                 }.padding(.horizontal, 12)
                 setupButton
-                Text(GameModel.format(model.elapsed)).font(.system(size: 46, weight: .semibold, design: .rounded)).monospacedDigit().contentTransition(.identity)
+                RunTimer(clock: model.clock)
                 switch model.mode {
                 case .notes:
                     Text(model.litNotes == model.noteCount ? "All notes lit!" : "\(model.litNotes) / \(model.noteCount) notes lit")
@@ -328,7 +348,7 @@ struct ContentView: View {
                     }
                 }
                 Text("\(model.balls) \(model.balls == 1 ? "BALL" : "BALLS")").font(.system(size:32,weight:.black,design:.rounded)).monospacedDigit()
-                ProgressView(value: progress)
+                progress
                     .tint(model.mode == .lastBallStanding ? model.survivorPick?.tint ?? .pink : .pink)
                     .frame(maxWidth: 200)
                 Text(gameHint).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -419,7 +439,7 @@ struct ContentView: View {
             // Fit the view itself so SpriteKit has no leftover area to letterbox.
             let scale = min(geometry.size.width / C.sceneSize.width,
                             geometry.size.height / C.sceneSize.height)
-            SpriteView(scene: arena, options: [.ignoresSiblingOrder, .allowsTransparency])
+            SpriteView(scene: arena, preferredFramesPerSecond: 120, options: [.ignoresSiblingOrder])
                 .id(ObjectIdentifier(arena))
                 .accessibilityLabel(model.arenaType.rawValue + " arena")
                 .frame(width: C.sceneSize.width * scale, height: C.sceneSize.height * scale)
@@ -474,12 +494,12 @@ struct ContentView: View {
         case .finished: return model.mode == .arenaFill ? "Arena full" : "Round complete"
         }
     }
-    private var progress: Double {
+    @ViewBuilder private var progress: some View {
         switch model.mode {
-        case .notes: return Double(model.litNotes) / Double(model.noteCount)
-        case .survival: return min(model.elapsed / model.survivalTarget, 1)
-        case .arenaFill: return Double(model.balls) / Double(model.configuration.maximumBalls)
-        case .lastBallStanding: return Double(model.balls) / Double(SurvivorColor.allCases.count)
+        case .notes: ProgressView(value: Double(model.litNotes) / Double(model.noteCount))
+        case .survival: SurvivalProgress(clock: model.clock, target: model.survivalTarget)
+        case .arenaFill: ProgressView(value: Double(model.balls) / Double(model.configuration.maximumBalls))
+        case .lastBallStanding: ProgressView(value: Double(model.balls) / Double(SurvivorColor.allCases.count))
         }
     }
     private var arenaActive: Bool {
