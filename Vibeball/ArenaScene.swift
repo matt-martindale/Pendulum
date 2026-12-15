@@ -90,7 +90,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private var audioReady = false
     private var soundEnabled: Bool { audioReady && model?.sound == true }
     private var firstFrameComplete = false
-    private let crushAudio = GameSoundPlayer(resource: "pop", volume: 0.22, maximumPops: 10)
+    private let crushAudio = GameSoundPlayer(resource: "pop", volume: 0.22, maximumPops: 24)
     private let hammerAudio = GameSoundPlayer(resource: "soft-hammer-thud", volume: 0.30)
     private let humAudio = GameSoundPlayer(resource: "electric-hum", volume: 0.3)
     private let whooshAudio = GameSoundPlayer(resource: "whoosh", volume: 0.22)
@@ -1510,13 +1510,17 @@ private final class GameSoundPlayer {
     private let volume: Float
     private let maximumPops: Int
     private var players: [AVAudioPlayer] = []
+    private static let burstLimit = 4
+    private var extraSingles: [AVAudioPlayer] = []
+    private var activeBursts: [(player: AVAudioPlayer, count: Int)] = []
     private var playingIndex: Int?
-    private let gate = DispatchSemaphore(value: 1)
+    private let gate: DispatchSemaphore
 
     init(resource: String, volume: Float, maximumPops: Int = 1) {
         self.resource = resource
         self.volume = volume
         self.maximumPops = maximumPops
+        gate = DispatchSemaphore(value: maximumPops > 1 ? Self.burstLimit : 1)
     }
 
     // Only read after the preparation group completes. Playback never changes the array.
@@ -1543,6 +1547,12 @@ private final class GameSoundPlayer {
                 player.volume = self.volume
                 guard player.prepareToPlay() else { return }
                 self.players.append(player)
+            }
+            // Single crushes often arrive just one frame apart.
+            for _ in 1..<Self.burstLimit {
+                guard let player = try? AVAudioPlayer(contentsOf: url), player.prepareToPlay() else { break }
+                player.volume = self.volume
+                self.extraSingles.append(player)
             }
         }
     }
@@ -1588,12 +1598,13 @@ private final class GameSoundPlayer {
     }()
 
     private func mixedPops(_ source: [Float], sampleRate: Int, count: Int) -> Data {
-        let spacing = sampleRate * 7 / 1_000
-        var mix = [Float](repeating: 0, count: spacing * (count - 1))
+        var start = 0
+        var mix: [Float] = []
         for pop in 0..<count {
             let pitch = 1 + Float((pop * 3) % 7 - 3) * 0.045
             let gain = 1 - Float(pop % 3) * 0.12
-            let start = pop * spacing
+            // Stagger attacks without stretching a large crush into a long rattle.
+            if pop > 0 { start += sampleRate * (4 + (pop * 3 % 5)) / 1_000 }
             let frames = Int(Float(source.count) / pitch)
             if start + frames > mix.count {
                 mix.append(contentsOf: repeatElement(0, count: start + frames - mix.count))
@@ -1671,12 +1682,32 @@ private final class GameSoundPlayer {
         }
     }
 
+    // Called only on the audio queue. Prefer the closest smaller mix over
+    // interrupting a burst of the same size that is still ringing out.
+    private func playBurst(count: Int) {
+        activeBursts.removeAll { !$0.player.isPlaying }
+        let requested = min(count, players.count)
+        if activeBursts.count == Self.burstLimit {
+            guard let smallest = activeBursts.indices.min(by: { activeBursts[$0].count < activeBursts[$1].count }),
+                  activeBursts[smallest].count < requested else { return }
+            activeBursts.remove(at: smallest).player.stop()
+        }
+        let index = (0..<requested).reversed().first { !players[$0].isPlaying }
+        guard let player = index.map({ players[$0] }) ?? extraSingles.first(where: { !$0.isPlaying }) else { return }
+        player.currentTime = 0
+        if player.play() { activeBursts.append((player, (index ?? 0) + 1)) }
+    }
+
     func play(count: Int = 1, startTime: TimeInterval = 0, restart: Bool = false) {
         // Never wait on the main thread or build a backlog of stale sounds.
         guard count > 0, gate.wait(timeout: .now()) == .success else { return }
         queue.async { [self] in
             defer { gate.signal() }
             guard !players.isEmpty else { return }
+            if maximumPops > 1 {
+                playBurst(count: count)
+                return
+            }
             let index = min(count, players.count) - 1
             if let playingIndex, players[playingIndex].isPlaying {
                 guard restart || index > playingIndex else { return }
