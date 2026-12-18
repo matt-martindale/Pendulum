@@ -550,6 +550,24 @@ struct ContentView: View {
                 .id(ObjectIdentifier(arena))
                 .accessibilityLabel(model.arenaType.rawValue + " arena")
                 .frame(width: C.sceneSize.width * scale, height: C.sceneSize.height * scale)
+                #if DEBUG_WATERMARK
+                .overlay {
+                    // Keep clear of the piston rod, pendulum tip and spinner hub.
+                    let radius = model.arenaConfiguration.arenaRadius * scale
+                    let offset: CGSize = switch model.arenaType {
+                    case .piston: CGSize(width: -0.39 * radius, height: 0)
+                    case .round: CGSize(width: 0, height: -0.2 * radius)
+                    default: CGSize(width: 0, height: -0.32 * radius)
+                    }
+                    Text("VibeBall app")
+                        .font(.system(size: 16 * scale, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.38))
+                        .shadow(color: .black.opacity(0.7), radius: 2)
+                        .offset(offset)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                #endif
                 .overlay {
                     if showingPlacementHint {
                         Text(placementHint)
