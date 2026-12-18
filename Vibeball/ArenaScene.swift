@@ -139,6 +139,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private let launchDeadZone: CGFloat = 6
     private var balls: [Int: SKSpriteNode] = [:]
     private var warBoard: ColorWarsBoard?
+    private weak var aimedWarBall: SKPhysicsBody?
     private static let warTextures = Dictionary(uniqueKeysWithValues: WarTeam.allCases.map {
         ($0, makeBallTexture(color: $0.color))
     })
@@ -544,6 +545,8 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             for row in 0..<count {
                 let y = square.minY + square.height * CGFloat(row + 1) / CGFloat(count + 1)
                 for team in WarTeam.allCases {
+                    // Reserve the final odd ID for the player's pink launch.
+                    if team == .pink && row == count - 1 { continue }
                     let x = C.center.x + config.arenaRadius * 0.57 * team.startSide
                     spawn(at: CGPoint(x: x, y: y))
                     balls[nextID - 1]?.physicsBody?.isDynamic = false
@@ -792,6 +795,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         return CGPoint(x: point.x, y: point.y + (point.y < C.center.y ? -gap : gap))
     }
     private func valid(_ p: CGPoint) -> Bool {
+        if let warBoard {
+            return warBoard.allowsPinkLaunch(at: p, radius: config.ballRadius)
+                && balls.values.allSatisfy { hypot(p.x - $0.position.x, p.y - $0.position.y) > 2 * config.ballRadius }
+        }
         if model?.mode == .infection {
             let dx = p.x - C.center.x, dy = p.y - C.center.y
             guard shelters.outside(CGPoint(x: dx, y: dy), clearance: config.ballRadius) else { return false }
@@ -848,7 +855,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
     #else
     private var canPlaceBall: Bool {
-        active && resourcesReady && warBoard == nil && model?.mode != .lastBallStanding && model?.phase == .ready
+        active && resourcesReady && model?.mode != .lastBallStanding && model?.phase == .ready
     }
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard canPlaceBall, launchTouch == nil, let touch = touches.first else { return }
@@ -870,6 +877,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let isDrag = distance >= launchDeadZone
         let point = isDrag ? origin : touch.location(in: self)
         guard canPlaceBall, valid(point) else { return }
+        if warBoard != nil {
+            startColorWars(at: point, aim: isDrag ? pull : .zero)
+            return
+        }
         let gain = isDrag ? min(3, 210 / distance) : 0
         // A diagonal tap from the center would bounce between two parallel faces forever.
         let tapVelocity = crusher == nil ? config.initialVelocity : CGVector(dx: 3, dy: 7)
@@ -886,6 +897,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
     private var launchGuideColor: UIColor {
         guard valid(launchGuide.position) else { return .systemRed }
+        if warBoard != nil { return WarTeam.pink.color }
         return model?.mode == .infection ? Self.contagiousColor : .white
     }
 
@@ -916,13 +928,21 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         #endif
         launchGuide.isHidden = true
     }
-    func startColorWars() {
-        guard active, resourcesReady, warBoard != nil, model?.phase == .ready else { return }
-        for (id, ball) in balls {
+    func startColorWars(at point: CGPoint, aim: CGVector = .zero) {
+        guard active, resourcesReady, warBoard != nil, model?.phase == .ready, valid(point) else { return }
+        func direction(for team: WarTeam) -> CGVector {
             let angle = CGFloat.random(in: 0.28...0.88) * (Bool.random() ? 1 : -1)
-            let direction = -WarTeam.team(forBall: id).startSide
+            return CGVector(dx: -team.startSide * cos(angle), dy: sin(angle))
+        }
+        for (id, ball) in balls {
             ball.physicsBody?.isDynamic = true
-            ball.physicsBody?.velocity = constantSpeedVelocity(CGVector(dx: direction * cos(angle), dy: sin(angle)))
+            ball.physicsBody?.velocity = constantSpeedVelocity(direction(for: WarTeam.team(forBall: id)))
+        }
+        let launchID = nextID
+        spawn(at: point, velocity: aim == .zero ? direction(for: .pink) : aim)
+        if aim != .zero {
+            aimedWarBall = balls[launchID]?.physicsBody
+            aimedWarBall?.contactTestBitMask = PhysicsCategory.wall | PhysicsCategory.ball
         }
         beginRun()
     }
@@ -939,9 +959,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             finishTimedRun(at: runTime())
             return
         }
-        // Keep glancing contacts from leaving balls in endless axis-aligned rallies.
+        // Preserve the player’s aim until impact, then prevent endless axis-aligned rallies.
         for ball in balls.values {
-            guard let body = ball.physicsBody else { continue }
+            guard let body = ball.physicsBody, body !== aimedWarBall else { continue }
             var velocity = body.velocity
             let speed = config.zeroGravityLaunchSpeed
             if abs(velocity.dx) < speed * 0.18 {
@@ -1236,6 +1256,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         model?.infectedCount = 0
         model?.contagiousCount = 0
         if let warBoard {
+            aimedWarBall = nil
             warBoard.reset()
             model?.warScore = WarScore()
         }
@@ -1488,6 +1509,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     func didBegin(_ contact: SKPhysicsContact) {
         guard model?.phase == .running else { return }
         if let warBoard {
+            if contact.bodyA === aimedWarBall || contact.bodyB === aimedWarBall {
+                aimedWarBall = nil
+            }
             warBoard.queueHit(contact)
             return
         }

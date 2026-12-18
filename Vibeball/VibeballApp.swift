@@ -630,14 +630,7 @@ struct ContentView: View {
                 }
                 #endif
                 .overlay {
-                    if model.mode == .colorWars && model.phase == .ready {
-                        let side = model.arenaConfiguration.arenaRadius * 2 * scale
-                        Button(action: arena.startColorWars) {
-                            Color.clear.frame(width: side, height: side).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Start Color Wars")
-                    } else if showingPlacementHint {
+                    if showingPlacementHint {
                         Text(placementHint)
                             .font(.headline)
                             .foregroundStyle(.white)
@@ -685,7 +678,7 @@ struct ContentView: View {
     private var gameHint: String {
         switch model.phase {
         case .ready:
-            if model.mode == .colorWars { return "Tap the arena to start" }
+            if model.mode == .colorWars { return "Tap on the right or drag to aim your pink ball" }
             return model.mode == .lastBallStanding ? "Pick the last ball standing" : placementHint
         case .running: return "Tap the arena to pause"
         case .paused: return "Game paused"
@@ -947,6 +940,7 @@ struct ContentView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Label("You’re Pink on the right", systemImage: "circle.fill")
                                 .font(.headline).foregroundStyle(WarTeam.pink.tint)
+                            Text("Tap an open spot on the right or drag and release to launch your last pink ball.")
                             Text("A hit paints a center brick. A matching hit breaks it. The other team can repaint it first.")
                             Text("Break through and clear all \(WarScore.targetCount) pink targets on the left before Cyan clears the right. End targets never change color.")
                             Text("\(model.warSettings.ballsPerTeam) per side · Center layers: \(model.warSettings.layers)")
@@ -1471,7 +1465,7 @@ private struct PhysicsView: View {
 
 }
 
-private func control<T: BinaryFloatingPoint>(_ title: String, _ value: Binding<T>, _ range: ClosedRange<T>, step: T, unit: String) -> some View  {
+func control<T: BinaryFloatingPoint>(_ title: String, _ value: Binding<T>, _ range: ClosedRange<T>, step: T, unit: String) -> some View  {
     VStack(alignment: .leading, spacing: 6) {
         HStack {
             Text(title)

@@ -24,9 +24,10 @@ enum ColorWarsCheck {
         }
         print("Center wall, targets and win conditions passed")
         guard let device = MTLCreateSystemDefaultDevice() else { return }
+        checkAim(device)
         checkCrossing(device)
-        for settings in [ColorWarsSettings(), ColorWarsSettings(layers: 1, ballsPerTeam: 1),
-                         ColorWarsSettings(layers: 5, ballsPerTeam: 8)] {
+        for settings in [ColorWarsSettings(), ColorWarsSettings(layers: 1, ballsPerTeam: 1, speed: 60),
+                         ColorWarsSettings(layers: 5, ballsPerTeam: 8, speed: 500)] {
             let model = GameModel(candidate: SurvivalLevel.levels[0])
             model.mode = .colorWars
             model.warSettings = settings
@@ -41,11 +42,20 @@ enum ColorWarsCheck {
                 scene.stepTrial(renderer, frame: frame, launchFrame: start)
                 precondition(scene["//centerBrick"].count == settings.layers * WarScore.targetCount)
                 precondition(scene["//target"].count == 2 * WarScore.targetCount)
-                for id in 0..<(2 * settings.ballsPerTeam) {
+                let lastID = 2 * settings.ballsPerTeam - 1
+                for id in 0..<lastID {
                     let ball = scene.childNode(withName: "ball\(id)")!
                     precondition((ball.position.x - C.center.x) * WarTeam.team(forBall: id).startSide > 0)
                 }
-                scene.startColorWars()
+                precondition(scene.childNode(withName: "ball\(lastID)") == nil)
+                scene.startColorWars(at: C.center)
+                scene.startColorWars(at: CGPoint(x: C.center.x - 80, y: C.center.y))
+                precondition(model.phase == .ready)
+                scene.startColorWars(at: CGPoint(x: C.center.x + 80, y: C.center.y))
+                for id in 0...lastID {
+                    let v = scene.childNode(withName: "ball\(id)")!.physicsBody!.velocity
+                    precondition(abs(hypot(v.dx, v.dy) - CGFloat(settings.speed)) < 0.1)
+                }
                 precondition(model.phase == .running && model.balls == settings.ballsPerTeam * 2)
                 scene.pauseRun()
                 precondition(model.phase == .paused)
@@ -64,6 +74,34 @@ enum ColorWarsCheck {
         }
     }
 
+    static func checkAim(_ device: MTLDevice) {
+        let model = GameModel(candidate: SurvivalLevel.levels[0])
+        model.mode = .colorWars
+        model.warSettings = ColorWarsSettings(ballsPerTeam: 1)
+        let scene = ArenaScene(model: model)
+        let renderer = SKRenderer(device: device)
+        renderer.scene = scene
+        scene.prepareTrial()
+        let point = CGPoint(x: C.center.x + 95, y: C.center.y)
+        let shots = [CGVector(dx: -80, dy: 0), CGVector(dx: 0, dy: 80),
+                     CGVector(dx: -80, dy: 4), CGVector(dx: 3, dy: -80), CGVector(dx: -60, dy: 60)]
+        for (index, aim) in shots.enumerated() {
+            let start = index * 14
+            scene.stepTrial(renderer, frame: start, launchFrame: start)
+            scene.startColorWars(at: point, aim: aim)
+            let pink = scene.childNode(withName: "ball1")!
+            for frame in 1...12 {
+                scene.stepTrial(renderer, frame: start + frame, launchFrame: start)
+                let x = pink.position.x - point.x, y = pink.position.y - point.y
+                precondition(abs(x * aim.dy - y * aim.dx) / hypot(aim.dx, aim.dy) < 0.1)
+            }
+            let dx = pink.position.x - point.x, dy = pink.position.y - point.y
+            precondition(dx * aim.dx + dy * aim.dy > 0 && hypot(dx, dy) > 35)
+            scene.reset()
+        }
+        print("Pink ball follows all five aim directions before impact")
+    }
+
     // Direct a single pink ball at one row and isolate each contact from random bounces.
     static func checkCrossing(_ device: MTLDevice) {
         let model = GameModel(candidate: SurvivalLevel.levels[0])
@@ -74,7 +112,9 @@ enum ColorWarsCheck {
         renderer.scene = scene
         scene.prepareTrial()
         scene.stepTrial(renderer, frame: 0, launchFrame: 0)
-        scene.startColorWars()
+        scene.startColorWars(at: CGPoint(x: C.center.x + 80, y: C.center.y), aim: CGVector(dx: -4, dy: 3))
+        let launch = scene.childNode(withName: "ball1")!.physicsBody!.velocity
+        precondition(abs(launch.dx + 208) < 0.1 && abs(launch.dy - 156) < 0.1)
         scene.childNode(withName: "ball0")?.removeFromParent()
         let pink = scene.childNode(withName: "ball1")!
         let brick = scene["//centerBrick"][4] as! SKShapeNode

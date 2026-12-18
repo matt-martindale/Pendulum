@@ -247,7 +247,7 @@ final class GameModel: ObservableObject {
         if mode == .colorWars {
             var arena = GameConfiguration.defaults
             arena.maximumBalls = 2 * warSettings.ballsPerTeam
-            arena.zeroGravityLaunchSpeed = 260
+            arena.zeroGravityLaunchSpeed = CGFloat(warSettings.speed)
             arena.ballRadius = 7
             return arena
         }

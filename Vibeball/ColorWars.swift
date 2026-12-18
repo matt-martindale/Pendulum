@@ -15,13 +15,28 @@ enum WarTeam: String, CaseIterable, Identifiable {
 struct ColorWarsSettings: Codable, Equatable {
     static let layerRange = 1...5
     static let ballRange = 1...8
+    static let speedRange = 30.0...210.0
     var layers = 2
     var ballsPerTeam = 3
+    var speed = 100.0
+
+    init(layers: Int = 2, ballsPerTeam: Int = 3, speed: Double = 100) {
+        self.layers = layers
+        self.ballsPerTeam = ballsPerTeam
+        self.speed = speed
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        layers = try values.decode(Int.self, forKey: .layers)
+        ballsPerTeam = try values.decode(Int.self, forKey: .ballsPerTeam)
+        speed = try values.decodeIfPresent(Double.self, forKey: .speed) ?? speed
+    }
 
     static func load() -> Self {
         guard let data = UserDefaults.standard.data(forKey: "colorWarsSettings"),
               let saved = try? JSONDecoder().decode(Self.self, from: data),
-              layerRange.contains(saved.layers), ballRange.contains(saved.ballsPerTeam) else { return Self() }
+              speedRange.contains(saved.speed), layerRange.contains(saved.layers), ballRange.contains(saved.ballsPerTeam) else { return Self() }
         return saved
     }
 }
@@ -67,6 +82,7 @@ enum WarBrick: Equatable {
 
 final class ColorWarsBoard {
     let layer = SKNode()
+    private let width: CGFloat = 20
     private let bounds: CGRect
     private let settings: ColorWarsSettings
     private var bricks: [SKShapeNode: WarBrick] = [:]
@@ -77,6 +93,13 @@ final class ColorWarsBoard {
         self.bounds = bounds
         self.settings = settings
         reset()
+    }
+
+    func allowsPinkLaunch(at point: CGPoint, radius: CGFloat) -> Bool {
+        let inset = radius + 1
+        return bounds.insetBy(dx: inset, dy: inset).contains(point)
+            && point.x > bounds.midX + CGFloat(settings.layers) * width / 2 + inset
+            && point.x < bounds.maxX - width - inset
     }
 
     func reset() {
@@ -97,7 +120,6 @@ final class ColorWarsBoard {
         frame.physicsBody = edge
         layer.addChild(frame)
 
-        let width: CGFloat = 20
         let height = bounds.height / CGFloat(WarScore.targetCount)
         let size = CGSize(width: width, height: height)
         for row in 0..<WarScore.targetCount {
@@ -219,6 +241,7 @@ struct ColorWarsSettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    control("Ball speed", $draft.speed, ColorWarsSettings.speedRange, step: 10, unit: "pt/s")
                     Stepper("Balls per side: \(draft.ballsPerTeam)", value: $draft.ballsPerTeam,
                             in: ColorWarsSettings.ballRange)
                     Stepper("Center wall layers: \(draft.layers)", value: $draft.layers,
@@ -226,7 +249,7 @@ struct ColorWarsSettingsView: View {
                 } header: {
                     Text("Color Wars")
                 } footer: {
-                    Text("Both sides start with the same number of balls. Only the white center wall changes thickness.")
+                    Text("Both teams use the same speed and ball count. Launch the last pink ball to start.")
                 }
                 Button("Restore Color Wars defaults") { draft = ColorWarsSettings() }
             }
