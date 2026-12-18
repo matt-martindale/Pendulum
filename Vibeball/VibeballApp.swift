@@ -238,6 +238,87 @@ private struct AchievementsView: View {
     }
 }
 
+private struct PauseEntrance: ViewModifier {
+    let reduceMotion: Bool
+    @State private var visible = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(visible || reduceMotion ? 1 : 0.92)
+            .opacity(visible ? 1 : 0)
+            .onAppear {
+                withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.82)) {
+                    visible = true
+                }
+            }
+    }
+}
+
+private struct PauseStats: View {
+    @ObservedObject var model: GameModel
+    let accent: Color
+
+    private var meter: (title: String, fraction: Double, tint: Color) {
+        switch model.mode {
+        case .arenaFill:
+            return ("Arena capacity", Double(model.balls) / Double(model.configuration.maximumBalls), .pink)
+        case .survival:
+            return ("Time survived", min(model.elapsed / model.survivalTarget, 1), accent)
+        case .notes:
+            return ("Notes lit", Double(model.litNotes) / Double(model.noteCount), .cyan)
+        case .lastBallStanding:
+            return ("Balls remaining", Double(model.balls) / Double(SurvivorColor.allCases.count), model.survivorPick?.tint ?? accent)
+        }
+    }
+
+    var body: some View {
+        let bar = meter
+        VStack(spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
+                switch model.mode {
+                case .arenaFill:
+                    metric("Time", GameModel.format(model.elapsed))
+                    metric("Balls", "\(model.balls)")
+                    metric("Limit", "\(model.configuration.maximumBalls)")
+                case .survival:
+                    metric("Level", "\(model.survivalLevel)")
+                    metric("Time left", GameModel.format(max(0, model.survivalTarget - model.elapsed)))
+                    metric("Gravity", model.arenaConfiguration.gravityEnabled ? "On" : "Off")
+                case .notes:
+                    metric("Lit", "\(model.litNotes)")
+                    metric("Total", "\(model.noteCount)")
+                case .lastBallStanding:
+                    metric("Your pick", model.survivorPick?.title ?? "—").foregroundStyle(bar.tint)
+                    metric("Remaining", "\(model.balls) / \(SurvivorColor.allCases.count)")
+                }
+            }
+            ProgressView(value: bar.fraction) {
+                HStack {
+                    Text(bar.title)
+                    Spacer()
+                    Text(bar.fraction, format: .percent.precision(.fractionLength(0)).rounded(rule: .down))
+                }
+                .font(.caption.weight(.medium))
+            }
+            .tint(bar.tint)
+        }
+        .padding(14)
+        .background(.black.opacity(0.24), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func metric(_ title: String, _ value: String) -> some View {
+        VStack(spacing: 3) {
+            Text(value).font(.system(.headline, design: .rounded)).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text(title).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(Text(value))
+    }
+}
+
 private struct RunTimer: View {
     @ObservedObject var clock: RunClock
 
@@ -619,15 +700,17 @@ struct ContentView: View {
         }
     }
 
+    private func openSetup() {
+        draftNoteArena = model.noteArena
+        draftMode = model.mode
+        draftArena = model.manualArena
+        draftLevel = model.survivalLevel
+        setupDetent = .large
+        showSetup = true
+    }
+
     private var setupButton: some View {
-        Button {
-            draftNoteArena = model.noteArena
-            draftMode = model.mode
-            draftArena = model.manualArena
-            draftLevel = model.survivalLevel
-            setupDetent = .large
-            showSetup = true
-        } label: {
+        Button(action: openSetup) {
             HStack(spacing: 10) {
                 ArenaPreview(arena: model.arenaType).stroke(lineWidth: 1.3).frame(width: 22, height: 22)
                 Text(model.mode.rawValue)
@@ -957,18 +1040,78 @@ struct ContentView: View {
     }
     private var pauseMenu: some View {
         ZStack {
-            Color.black.opacity(0.68).ignoresSafeArea()
-            VStack(spacing: 18) {
-                Text("Game paused").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Button("Resume", action: arena.resumeRun)
-                    .buttonStyle(PopupButtonStyle(border: .clear))
-                Button("End Game", role: .destructive, action: arena.reset)
-                    .buttonStyle(PopupButtonStyle(border: .red))
+            Color.black.opacity(0.52).ignoresSafeArea()
+                .onTapGesture(perform: arena.resumeRun)
+                .accessibilityHidden(true)
+            ViewThatFits(in: .vertical) {
+                pauseCard
+                ScrollView { pauseCard }
+                    .frame(maxWidth: 360)
             }
-            .padding(28).frame(maxWidth: 340)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26)).padding(24)
+            .padding(16)
         }
     }
+
+    private var pauseCard: some View {
+        let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
+        return VStack(spacing: 14) {
+            VStack(spacing: 6) {
+                let icon = Image(systemName: "pause.fill")
+                    .font(.system(size: 32, weight: .bold))
+                    .foregroundStyle(selectionColor)
+                    .accessibilityHidden(true)
+                if reduceMotion {
+                    icon
+                } else {
+                    icon.phaseAnimator([false, true]) { image, bright in
+                        image.shadow(color: selectionColor.opacity(bright ? 0.95 : 0.35), radius: bright ? 14 : 5)
+                    } animation: { _ in .easeInOut(duration: 1.5) }
+                }
+                Text("PAUSED")
+                    .font(.system(.title2, design: .rounded, weight: .black))
+                    .tracking(3)
+                    .accessibilityAddTraits(.isHeader)
+                Text("\(model.mode.rawValue) · \(model.arenaType.rawValue)")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            PauseStats(model: model, accent: selectionColor)
+            HStack(spacing: 10) {
+                Button(action: arena.resumeRun) {
+                    Label("Resume", systemImage: "play.fill")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(selectionColor.gradient, in: Capsule())
+                        .foregroundStyle(.black)
+                }
+                .buttonStyle(.plain)
+                Button("Restart", action: arena.reset)
+                    .buttonStyle(SelectionPillStyle())
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            if model.mode != .survival {
+                Divider()
+                customizePhysicsButton
+                    .padding(.vertical, 8)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 22).padding(.top, 24).padding(.bottom, 10)
+        .frame(maxWidth: 360)
+        .background(.regularMaterial, in: shape)
+        .contentShape(shape)
+        .overlay { shape.strokeBorder(selectionColor.opacity(0.48), lineWidth: 1) }
+        .overlay(alignment: .topTrailing) {
+            Button { showSettings = true } label: {
+                Image(systemName: "gearshape").frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Settings")
+            .tint(selectionColor)
+            .padding(10)
+        }
+        .shadow(color: .black.opacity(0.32), radius: 20, y: 10)
+        .modifier(PauseEntrance(reduceMotion: reduceMotion))
+    }
+
     private func results(_ r:GameResult) -> some View {
         ZStack {
             Color.black.opacity(0.68).ignoresSafeArea()
