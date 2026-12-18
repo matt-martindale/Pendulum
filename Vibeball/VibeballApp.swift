@@ -431,7 +431,7 @@ struct ContentView: View {
                         }
                     }
                 }
-                customizePhysicsButton
+                customizePhysicsButton(compact: true)
                     .opacity(model.phase == .ready || model.phase == .running ? 1 : 0)
                 if model.mode == .survival {
                     gravityIndicator
@@ -667,15 +667,15 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder private var customizePhysicsButton: some View {
+    @ViewBuilder private func customizePhysicsButton(compact: Bool) -> some View {
         if model.mode != .survival {
             Button { showPhysics = true } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: compact ? 6 : 10) {
                     Image(systemName: "slider.horizontal.3")
-                    Text("Customize Physics")
+                    Text("Customize")
                 }
             }
-            .buttonStyle(SelectionPillStyle(compact: true))
+            .buttonStyle(SelectionPillStyle(compact: compact))
             .disabled(!model.resourcesReady)
         }
     }
@@ -1081,8 +1081,7 @@ struct ContentView: View {
             gameActions
             if model.mode != .survival {
                 Divider()
-                customizePhysicsButton
-                    .padding(.vertical, 8)
+                customizePhysicsButton(compact: true)
             }
         }
         .multilineTextAlignment(.center)
@@ -1230,7 +1229,7 @@ private struct PhysicsView: View {
                     }
                 }
             }
-            .navigationTitle("Customize Physics")
+            .navigationTitle("Customize")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
