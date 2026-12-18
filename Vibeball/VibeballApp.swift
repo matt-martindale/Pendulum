@@ -392,6 +392,9 @@ struct ContentView: View {
                     Button { showSettings = true } label: { Image(systemName:"gearshape").frame(width:44,height:44) }.accessibilityLabel("Settings").disabled(!model.resourcesReady)
                 }.padding(.horizontal, 12)
                 setupButton
+                    .overlay {
+                        if model.phase == .running { modeAndArenaLabel }
+                    }
                 RunTimer(clock: model.clock)
                 switch model.mode {
                 case .notes:
@@ -707,6 +710,13 @@ struct ContentView: View {
         draftLevel = model.survivalLevel
         setupDetent = .large
         showSetup = true
+    }
+
+    private var modeAndArenaLabel: some View {
+        Text("\(model.mode.rawValue) · \(model.arenaType.rawValue)")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
     }
 
     private var setupButton: some View {
@@ -1071,8 +1081,7 @@ struct ContentView: View {
                     .font(.system(.title2, design: .rounded, weight: .black))
                     .tracking(3)
                     .accessibilityAddTraits(.isHeader)
-                Text("\(model.mode.rawValue) · \(model.arenaType.rawValue)")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                modeAndArenaLabel
             }
             PauseStats(model: model, accent: selectionColor)
             HStack(spacing: 10) {
