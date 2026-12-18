@@ -135,6 +135,24 @@ struct GameConfiguration: Codable, Equatable {
         return gravityEnabled ? base : base + "|zeroGravity|" + String(Double(zeroGravityLaunchSpeed))
     }
 
+    static let hexagonNormals: [CGVector] = (0..<6).map { side in
+        let angle = CGFloat(side) * .pi / 3
+        return CGVector(dx: sin(angle), dy: cos(angle))
+    }
+    var hexagonApothem: CGFloat { arenaRadius * cos(.pi / 6) }
+
+    static func hexagonPath(in box: CGRect) -> CGPath {
+        let radius = min(box.width, box.height) / 2
+        let outline = CGMutablePath()
+        for index in 0..<6 {
+            let angle = CGFloat(index) * .pi / 3
+            let point = CGPoint(x: box.midX + radius * cos(angle), y: box.midY + radius * sin(angle))
+            if index == 0 { outline.move(to: point) } else { outline.addLine(to: point) }
+        }
+        outline.closeSubpath()
+        return outline
+    }
+
     static let sceneSize = CGSize(width: 400, height: 440)
     static let center = CGPoint(x: 200, y: 220)
     static let palette: [UIColor] = [.systemPink, .systemPurple, .systemCyan, .systemGreen, .systemOrange]

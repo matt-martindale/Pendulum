@@ -66,12 +66,14 @@ private struct LoadingBall: UIViewRepresentable {
 
 private struct ArenaPreview: Shape {
     let arena: GameModel.Arena
+    var showsSpinner = true
 
     func path(in rect: CGRect) -> Path {
         let side = min(rect.width, rect.height)
         let box = CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side)
         var path = Path()
         switch arena {
+        case .hexagon: return Path(C.hexagonPath(in: box))
         case .circle, .square, .octagon, .vortex:
             path.addLines(arena.noteVertices(in: box))
             path.closeSubpath()
@@ -82,6 +84,7 @@ private struct ArenaPreview: Shape {
                 path.addQuadCurve(to: CGPoint(x: box.midX + x, y: box.midY + y),
                                   control: CGPoint(x: box.midX, y: box.midY + y + side * C.spinnerFloorDepth))
             }
+            guard showsSpinner else { return path }
             let r = side * 0.115
             for sign: CGFloat in [-1, 1] {
                 path.move(to: CGPoint(x: box.midX - sign * r, y: box.midY - 1.8 * r))
@@ -356,6 +359,7 @@ struct ContentView: View {
     @State private var showSetup = false
     @State private var setupDetent: PresentationDetent = .large
     @State private var draftMode: GameModel.Mode = .arenaFill
+    @State private var draftInfectionArena: GameModel.Arena = .hexagon
     @State private var draftNoteArena: GameModel.Arena = .octagon
     @State private var draftArena: GameModel.Arena = .round
     @State private var draftLevel = 1
@@ -616,6 +620,7 @@ struct ContentView: View {
                         let shape: AnyShape = switch model.arenaType {
                         case .round, .circle, .vortex: AnyShape(Circle())
                         case .square: AnyShape(Rectangle())
+                        case .hexagon: AnyShape(Path(C.hexagonPath(in: bounds)))
                         case .octagon: AnyShape(Path { path in
                             path.addLines(model.arenaType.noteVertices(in: bounds))
                             path.closeSubpath()
@@ -690,6 +695,7 @@ struct ContentView: View {
         let previousConfiguration = model.arenaConfiguration
         let previousObstacles = model.arenaObstacles
         let previousArena = model.arenaType
+        if mode == .infection { model.infectionArena = draftInfectionArena }
         if mode == .notes { model.noteArena = draftNoteArena }
         model.mode = mode
         model.selectArena(arenaType)
@@ -739,6 +745,7 @@ struct ContentView: View {
     }
 
     private func openSetup() {
+        draftInfectionArena = model.infectionArena
         draftNoteArena = model.noteArena
         draftMode = model.mode
         draftArena = model.manualArena
@@ -757,7 +764,7 @@ struct ContentView: View {
     private var setupButton: some View {
         Button(action: openSetup) {
             HStack(spacing: 10) {
-                ArenaPreview(arena: model.arenaType).stroke(lineWidth: 1.3).frame(width: 22, height: 22)
+                ArenaPreview(arena: model.arenaType, showsSpinner: model.mode != .infection).stroke(lineWidth: 1.3).frame(width: 22, height: 22)
                 Text(model.mode.rawValue)
                 Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 18)
                 Text(model.arenaType.rawValue)
@@ -825,6 +832,33 @@ struct ContentView: View {
         .padding(.top, 8)
     }
 
+    @ViewBuilder
+    private func arenaPicker(options: [GameModel.Arena], selection: Binding<GameModel.Arena>) -> some View {
+        Text("ARENA").font(.caption).foregroundStyle(.secondary).padding(.top, 8)
+        HStack(spacing: 12) {
+            ForEach(options, id: \.self) { option in
+                let selected = selection.wrappedValue == option
+                Button { selection.wrappedValue = option } label: {
+                    VStack(spacing: 12) {
+                        ArenaPreview(arena: option, showsSpinner: draftMode != .infection).stroke(lineWidth: 1.5)
+                            .frame(width: 64, height: 64)
+                        Text(option.rawValue).lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.white.opacity(selected ? 0.08 : 0.02))
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 16)
+                            .strokeBorder(selected ? selectionColor : .white.opacity(0.15), lineWidth: 2)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }.fixedSize(horizontal: false, vertical: true)
+    }
+
     private var setupSheet: some View {
         VStack(spacing: 12) {
             HStack {
@@ -871,6 +905,7 @@ struct ContentView: View {
                         }
                     }
                     if draftMode == .infection {
+                        arenaPicker(options: GameModel.Arena.infectionArenas, selection: $draftInfectionArena)
                         VStack(alignment: .leading, spacing: 10) {
                             Label("Infect all \(model.infectionSettings.total) balls", systemImage: "circle.hexagongrid.fill")
                                 .font(.headline).foregroundStyle(.green)
@@ -896,29 +931,7 @@ struct ContentView: View {
                         let music = draftMode == .notes
                         let selection = music ? $draftNoteArena : $draftArena
                         let options = music ? GameModel.Arena.noteArenas : [.round, .piston, .vortex]
-                        Text("ARENA").font(.caption).foregroundStyle(.secondary).padding(.top, 8)
-                        HStack(spacing: 12) {
-                            ForEach(options, id: \.self) { option in
-                                let selected = selection.wrappedValue == option
-                                Button { selection.wrappedValue = option } label: {
-                                    VStack(spacing: 12) {
-                                        ArenaPreview(arena: option).stroke(lineWidth: 1.5)
-                                            .frame(width: 64, height: 64)
-                                        Text(option.rawValue).lineLimit(1).minimumScaleFactor(0.75)
-                                    }
-                                    .padding(.vertical, 16)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .background(.white.opacity(selected ? 0.08 : 0.02))
-                                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 16)
-                                            .strokeBorder(selected ? selectionColor : .white.opacity(0.15), lineWidth: 2)
-                                    }
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityAddTraits(selected ? .isSelected : [])
-                            }
-                        }.fixedSize(horizontal: false, vertical: true)
+                        arenaPicker(options: options, selection: selection)
                         if music {
                             Text("Launch one ball. Each crush splits a ball in two, up to \(GameModel.noteBallLimit) balls. Each note plays once.")
                                 .font(.footnote).foregroundStyle(.secondary)
@@ -1324,7 +1337,7 @@ private struct PhysicsView: View {
                     }
                     Section(model.arenaType.rawValue) {
                         switch model.arenaType {
-                        case .octagon, .circle, .square: EmptyView()
+                        case .octagon, .circle, .square, .hexagon: EmptyView()
                         case .vortex:
                             control("Size", $draft.spinnerSize, NoteSettings.sizeRange, step: 5, unit: "%")
                             control("Rotation speed", $draft.spinnerSpeed, NoteSettings.speedRange, step: 5, unit: "%")

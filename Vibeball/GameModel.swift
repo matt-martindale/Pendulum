@@ -170,7 +170,9 @@ final class GameModel: ObservableObject {
     }
 
     enum Arena: String, CaseIterable {
+        static let infectionArenas: [Arena] = [.hexagon, .circle]
         static let noteArenas: [Arena] = [.octagon, .circle, .square]
+        case hexagon = "Hexagon"
         case vortex = "Vortex"
         case circle = "Circle"
         case square = "Square"
@@ -195,6 +197,9 @@ final class GameModel: ObservableObject {
     @Published var phase: Phase = .ready
     @Published var mode: Mode = .arenaFill
     @Published private(set) var manualArena: Arena = .round
+    @Published var infectionArena: Arena = .hexagon {
+        didSet { UserDefaults.standard.set(infectionArena.rawValue, forKey: "infectionArena") }
+    }
     @Published var noteArena: Arena = .octagon {
         didSet { UserDefaults.standard.set(noteArena.rawValue, forKey: "noteArena") }
     }
@@ -211,7 +216,7 @@ final class GameModel: ObservableObject {
     static let noteBallLimit = 32
     static let noteRange = 1...64
     var arenaType: Arena {
-        if mode == .infection { return .circle }
+        if mode == .infection { return infectionArena }
         if mode == .notes { return noteArena }
         if mode == .survival { return currentLevel.arenaType }
         return manualArena
@@ -224,6 +229,8 @@ final class GameModel: ObservableObject {
     var arenaConfiguration: GameConfiguration {
         if mode == .infection {
             var arena = GameConfiguration.defaults
+            // Keep enough room between the flat sides for the largest starting layout.
+            if infectionArena == .hexagon { arena.arenaRadius = 194 }
             arena.ballRadius = infectionSettings.radius
             arena.zeroGravityLaunchSpeed = CGFloat(infectionSettings.speed)
             arena.maximumBalls = infectionSettings.total
@@ -294,6 +301,9 @@ final class GameModel: ObservableObject {
         survivalLevels = SurvivalLevel.levels
         let d = UserDefaults.standard
         infectionSettings = InfectionSettings.load(from: d)
+        if let saved = Arena(rawValue: d.string(forKey: "infectionArena") ?? ""), Arena.infectionArenas.contains(saved) {
+            infectionArena = saved
+        }
         let savedArena = d.string(forKey: "arenaType") ?? ""
         let selectedArena: Arena
         switch savedArena {

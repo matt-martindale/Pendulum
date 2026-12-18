@@ -59,13 +59,17 @@ enum InfectionCheck {
         }
         for settings in [InfectionSettings(), InfectionSettings(uninfected: 1, radius: 3, speed: 10, duration: 0.5),
                          InfectionSettings(uninfected: 150, radius: 10, speed: 250, duration: 10)] {
-            simulate(settings, device: device)
+            for arena in GameModel.Arena.infectionArenas {
+                simulate(settings, arena: arena, device: device)
+            }
         }
     }
 
-    static func simulate(_ settings: InfectionSettings, device: MTLDevice) {
+    static func simulate(_ settings: InfectionSettings, arena: GameModel.Arena, device: MTLDevice) {
         let model = GameModel(candidate: SurvivalLevel.levels[0])
         model.mode = .infection
+        precondition(model.arenaType == .hexagon)
+        model.infectionArena = arena
         model.applyInfectionSettings(settings)
         precondition(InfectionSettings.load(from: .standard) == settings)
         precondition(model.arenaConfiguration.zeroGravityLaunchSpeed == settings.speed)
@@ -77,6 +81,13 @@ enum InfectionCheck {
         let positions = scene.children.filter { $0.name?.hasPrefix("ball") == true }.map { $0.position }
         precondition(positions.count == settings.uninfected)
         for (index, point) in positions.enumerated() {
+            let dx = abs(point.x - C.center.x), dy = abs(point.y - C.center.y)
+            if arena == .hexagon {
+                let projection = max(dy, dx * cos(.pi / 6) + dy * 0.5)
+                precondition(projection + settings.radius <= model.arenaConfiguration.hexagonApothem)
+            } else {
+                precondition(hypot(dx, dy) + settings.radius <= model.arenaConfiguration.arenaRadius)
+            }
             for other in positions.prefix(index) {
                 precondition(hypot(point.x - other.x, point.y - other.y) > 2 * settings.radius)
             }
@@ -86,6 +97,10 @@ enum InfectionCheck {
             frame += 1
             let launch = frame
             scene.stepTrial(renderer, frame: frame, launchFrame: launch)
+            if arena == .hexagon {
+                let outside = CGPoint(x: C.center.x, y: C.center.y + model.arenaConfiguration.hexagonApothem + 1)
+                precondition(!scene.launchTrial(at: outside, velocity: .zero))
+            }
             precondition(scene.launchTrial(at: C.center, velocity: CGVector(dx: 1, dy: 1)))
             precondition(model.balls == model.infectionSettings.total && model.contagiousCount == 1)
             for _ in 0..<(settings.total * (Int(ceil(settings.duration * 60)) + 1)) {
@@ -95,7 +110,7 @@ enum InfectionCheck {
             }
             precondition(model.phase == .finished)
             precondition(model.infectedCount == model.infectionSettings.total || model.contagiousCount == 0)
-            print(model.infectedCount, "infected in", model.elapsed, "seconds")
+            print(arena.rawValue, model.infectedCount, "infected in", model.elapsed, "seconds")
             scene.reset()
             precondition(model.phase == .ready && model.infectedCount == 0 && model.contagiousCount == 0)
         }

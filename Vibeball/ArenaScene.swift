@@ -377,11 +377,13 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
 
     private func setupArena() {
-        let ring = SKShapeNode(circleOfRadius: config.arenaRadius)
+        let bounds = square.offsetBy(dx: -C.center.x, dy: -C.center.y)
+        let outline = arenaType == .hexagon ? C.hexagonPath(in: bounds) : CGPath(ellipseIn: bounds, transform: nil)
+        let ring = SKShapeNode(path: outline)
         ring.position = C.center; ring.strokeColor = C.outline; ring.lineWidth = 2; ring.glowWidth = 2
         ring.fillColor = UIColor(red: 0.12, green: 0.14, blue: 0.20, alpha: 1)
         ring.zPosition = -3
-        ring.physicsBody = SKPhysicsBody(edgeLoopFrom: CGPath(ellipseIn: CGRect(x: -config.arenaRadius,y: -config.arenaRadius,width: config.arenaRadius*2,height: config.arenaRadius*2), transform: nil))
+        ring.physicsBody = SKPhysicsBody(edgeLoopFrom: outline)
         ring.physicsBody?.categoryBitMask = PhysicsCategory.wall; ring.physicsBody?.restitution = 1; ring.physicsBody?.friction = 0
         arenaLayer.addChild(ring)
         if model?.mode == .infection { return }
@@ -523,9 +525,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
         infection = InfectionRun(settings: model.infectionSettings)
         // A golden-angle spiral leaves the center open for the player's launch.
+        let reach = arenaType == .hexagon ? config.hexagonApothem - config.ballRadius - 1
+                                            : config.arenaRadius - 2 * config.ballRadius
         for id in 0..<infection.seed {
             let angle = CGFloat(id) * .pi * (3 - sqrt(CGFloat(5)))
-            let radius = (config.arenaRadius - 2 * config.ballRadius) * sqrt(CGFloat(id + 6) / CGFloat(infection.seed + 5))
+            let radius = reach * sqrt(CGFloat(id + 6) / CGFloat(infection.seed + 5))
             let ball = makeBall(texture: Self.whiteTexture)
             ball.name = "ball\(id)"
             ball.position = CGPoint(x: C.center.x + radius * cos(angle), y: C.center.y + radius * sin(angle))
@@ -748,8 +752,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
     private func valid(_ p: CGPoint) -> Bool {
         if model?.mode == .infection {
-            return hypot(p.x - C.center.x, p.y - C.center.y) < config.arenaRadius - config.ballRadius &&
-                balls.values.allSatisfy { hypot(p.x - $0.position.x, p.y - $0.position.y) > 2 * config.ballRadius }
+            let dx = p.x - C.center.x, dy = p.y - C.center.y
+            if arenaType == .hexagon {
+                guard C.hexagonNormals.allSatisfy({ dx * $0.dx + dy * $0.dy < config.hexagonApothem - config.ballRadius }) else { return false }
+            } else if hypot(dx, dy) >= config.arenaRadius - config.ballRadius { return false }
+            return balls.values.allSatisfy { hypot(p.x - $0.position.x, p.y - $0.position.y) > 2 * config.ballRadius }
         }
         guard !obstaclePlacementMasks.contains(where: { $0.contains(p) }) else { return false }
         if let crusher {
@@ -1418,6 +1425,23 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
     }
     private func contain(_ ball: SKSpriteNode, body: SKPhysicsBody, paddleX: CGFloat, paddleY: CGFloat) {
+        if arenaType == .hexagon {
+            // Recover a ball forced through a flat side by simultaneous collisions.
+            for normal in C.hexagonNormals {
+                let point = ball.position
+                let distance = (point.x - C.center.x) * normal.dx + (point.y - C.center.y) * normal.dy
+                guard distance > config.hexagonApothem else { continue }
+                let shift = distance - config.hexagonApothem + config.ballRadius + 0.5
+                ball.position = CGPoint(x: point.x - normal.dx * shift, y: point.y - normal.dy * shift)
+                let velocity = body.velocity
+                let outward = velocity.dx * normal.dx + velocity.dy * normal.dy
+                if outward > 0 {
+                    body.velocity = CGVector(dx: velocity.dx - 2 * outward * normal.dx,
+                                             dy: velocity.dy - 2 * outward * normal.dy)
+                }
+            }
+            return
+        }
         if arenaType == .piston {
             let bounds = square
             let point = ball.position
@@ -1947,7 +1971,7 @@ extension GameModel.Arena {
         case .square: sides = 4
         case .octagon: sides = 8
         case .circle, .vortex: sides = 128 // Keep chord error below 0.06 scene points.
-        case .round, .piston: preconditionFailure("Expected a Soundwave arena")
+        case .round, .piston, .hexagon: preconditionFailure("Expected a Soundwave arena")
         }
         let halfAngle = CGFloat.pi / CGFloat(sides)
         let radius = box.width / (2 * cos(halfAngle))

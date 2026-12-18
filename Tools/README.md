@@ -15,4 +15,4 @@ swiftc -D SURVIVAL_BENCHMARK Vibeball/{GameConfiguration,GameModel,SurvivalLevel
 /private/tmp/VibeInfectionCheck
 ```
 
-The rule checks cover immediate spread, independent expiration, permanent neutrality, and both outcomes. With Metal available, the runner also simulates ten default rounds and four rounds at the minimum and maximum settings at 60 Hz. It checks initial ball spacing, settings persistence, round completion, and reset. Win counts vary between runs.
+The rule checks cover immediate spread, independent expiration, permanent neutrality, and both outcomes. With Metal available, the runner also simulates ten default rounds and four rounds at the minimum and maximum settings per arena at 60 Hz. It checks initial ball spacing, settings persistence, round completion, and reset. Win counts vary between runs.
