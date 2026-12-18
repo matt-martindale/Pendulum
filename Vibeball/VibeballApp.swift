@@ -358,7 +358,12 @@ struct ContentView: View {
                 }
                 customizePhysicsButton
                     .opacity(model.phase == .ready || model.phase == .running ? 1 : 0)
-                Text("\(model.balls) \(model.balls == 1 ? "BALL" : "BALLS")").font(.system(size:32,weight:.black,design:.rounded)).monospacedDigit()
+                if model.mode == .survival {
+                    gravityIndicator
+                        .padding(.vertical, 8)
+                } else {
+                    Text("\(model.balls) \(model.balls == 1 ? "BALL" : "BALLS")").font(.system(size:32,weight:.black,design:.rounded)).monospacedDigit()
+                }
                 progress
                     .tint(model.mode == .lastBallStanding ? model.survivorPick?.tint ?? .pink : .pink)
                     .frame(maxWidth: 200)
@@ -648,6 +653,19 @@ struct ContentView: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
         }
+    }
+
+    private var gravityIndicator: some View {
+        HStack(spacing: 6) {
+            Text("Gravity:")
+            Text(model.arenaConfiguration.gravityEnabled ? "On" : "Off")
+                .foregroundStyle(.black)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .background(model.arenaConfiguration.gravityEnabled ? Color.cyan : Color.orange, in: Capsule())
+        }
+        .font(.system(.subheadline, design: .rounded, weight: .bold))
+        .accessibilityElement(children: .combine)
     }
 
     private var survivalLevelGrid: some View {
