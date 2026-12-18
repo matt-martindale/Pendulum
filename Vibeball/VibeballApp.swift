@@ -1,5 +1,6 @@
 import SwiftUI
 import SpriteKit
+import StoreKit
 
 private struct LoadingBall: UIViewRepresentable {
     func makeUIView(context: Context) -> BallView { BallView() }
@@ -263,6 +264,11 @@ struct ContentView: View {
     @State private var attachScene = false
     @State private var hasLoadedArena = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
+    @AppStorage("completedGamesForReview") private var completedGamesForReview = 0
+    @AppStorage("hasRequestedReview") private var hasRequestedReview = false
+    @State private var countedCurrentGame = false
+    @State private var level50ReviewPending = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showSettings = false
     @State private var showPhysics = false
@@ -363,6 +369,28 @@ struct ContentView: View {
         }
         .background(Color(uiColor:C.background).ignoresSafeArea())
         .onChange(of: arenaActive) { _, active in arena.setActive(active) }
+        .onChange(of: model.completedSurvivalLevels) { previous, completed in
+            // Saved progress advances only on the first win, never on replays.
+            if previous == 49 && completed == 50 { level50ReviewPending = true }
+        }
+        .onChange(of: model.phase) { _, phase in
+            if phase == .ready {
+                countedCurrentGame = false
+                level50ReviewPending = false
+            }
+            // Continuing to watch after elimination can produce a second result.
+            guard showingGameResult, !countedCurrentGame, completedGamesForReview < 3 else { return }
+            countedCurrentGame = true
+            completedGamesForReview += 1
+        }
+        .task(id: shouldRequestReview) {
+            guard shouldRequestReview else { return }
+            await Task.yield()
+            guard !Task.isCancelled, shouldRequestReview else { return }
+            if completedGamesForReview == 3 { hasRequestedReview = true }
+            level50ReviewPending = false
+            requestReview()
+        }
         .onChange(of: model.resourcesReady) { _, ready in
             if ready { hasLoadedArena = true }
         }
@@ -512,6 +540,13 @@ struct ContentView: View {
         case .arenaFill: ProgressView(value: Double(model.balls) / Double(model.configuration.maximumBalls))
         case .lastBallStanding: ProgressView(value: Double(model.balls) / Double(SurvivorColor.allCases.count))
         }
+    }
+    private var showingGameResult: Bool {
+        model.phase == .finished || (model.phase == .paused && model.showingSurvivorLoss)
+    }
+    private var shouldRequestReview: Bool {
+        let thirdGame = completedGamesForReview == 3 && !hasRequestedReview
+        return (thirdGame || level50ReviewPending) && showingGameResult && arenaActive
     }
     private var arenaActive: Bool {
         scenePhase == .active && !showAchievements && !showSettings && !showPhysics && !showSetup
