@@ -241,6 +241,8 @@ private struct GameStats: View {
 
     private var meter: (title: String, fraction: Double, tint: Color) {
         switch model.mode {
+        case .infection:
+            return ("Infected", Double(model.infectedCount) / Double(model.infectionSettings.total), .green)
         case .arenaFill:
             return ("Arena capacity", Double(model.balls) / Double(model.configuration.maximumBalls), .pink)
         case .survival:
@@ -257,6 +259,10 @@ private struct GameStats: View {
         VStack(spacing: 10) {
             HStack(alignment: .top, spacing: 8) {
                 switch model.mode {
+                case .infection:
+                    metric("Time", GameModel.format(model.elapsed))
+                    metric("Infected", "\(model.infectedCount)")
+                    metric("Left", "\(model.infectionSettings.total - model.infectedCount)")
                 case .arenaFill:
                     metric("Time", GameModel.format(model.elapsed))
                     metric("Balls", "\(model.balls)")
@@ -388,6 +394,17 @@ struct ContentView: View {
                     }
                 RunTimer(clock: model.clock)
                 switch model.mode {
+                case .infection:
+                    if model.phase == .ready {
+                        Text("Infect all \(model.infectionSettings.total) balls").font(.headline)
+                    } else {
+                        HStack(spacing: 16) {
+                            Label("\(model.infectedCount) infected", systemImage: "circle.fill").foregroundStyle(.green)
+                            Label("\(model.infectionSettings.total - model.infectedCount) healthy", systemImage: "circle.fill")
+                                .foregroundStyle(.white)
+                        }
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                    }
                 case .notes:
                     Text(model.litNotes == model.noteCount ? "All notes lit!" : "\(model.litNotes) / \(model.noteCount) notes lit")
                         .font(.headline.monospacedDigit())
@@ -436,11 +453,15 @@ struct ContentView: View {
                 if model.mode == .survival {
                     gravityIndicator
                         .padding(.vertical, 8)
+                } else if model.mode == .infection {
+                    Text("\(model.infectedCount) / \(model.infectionSettings.total) infected")
+                        .font(.system(.title2, design: .rounded, weight: .bold)).monospacedDigit()
+                        .padding(.vertical, 6)
                 } else {
                     Text("\(model.balls) \(model.balls == 1 ? "BALL" : "BALLS")").font(.system(size:32,weight:.black,design:.rounded)).monospacedDigit()
                 }
                 progress
-                    .tint(model.mode == .lastBallStanding ? model.survivorPick?.tint ?? .pink : .pink)
+                    .tint(progressTint)
                     .frame(maxWidth: 200)
                 Text(gameHint).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .opacity(showingPlacementHint ? 0 : 1)
@@ -484,29 +505,37 @@ struct ContentView: View {
             SettingsView(model: model)
         }
         .sheet(isPresented: $showPhysics) {
-            PhysicsView(model: model) { config, notes in
-                let changed = model.mode == .notes ? notes != model.noteSettings : config != model.configuration
-                if changed && (model.phase == .finished || model.showingSurvivorLoss) {
-                    arena.reset()
+            if model.mode == .infection {
+                InfectionSettingsView(model: model) { settings in
+                    model.applyInfectionSettings(settings)
+                    rebuildArena()
+                    showPhysics = false
                 }
-                if model.mode == .notes {
-                    let rebuild = notes.changesLayout(from: model.noteSettings)
-                    model.noteSettings = notes
-                    if rebuild {
-                        if model.hasRunInProgress { arena.reset() }
-                        rebuildArena()
-                    } else {
-                        arena.updateCrusherSpeed(notes.speedPercent)
+            } else {
+                PhysicsView(model: model) { config, notes in
+                    let changed = model.mode == .notes ? notes != model.noteSettings : config != model.configuration
+                    if changed && (model.phase == .finished || model.showingSurvivorLoss) {
+                        arena.reset()
                     }
-                } else if model.mode != .survival, config != model.configuration {
-                    model.apply(config)
-                    if model.hasRunInProgress {
-                        arena.updatePhysics(model.configuration)
-                    } else {
-                        rebuildArena()
+                    if model.mode == .notes {
+                        let rebuild = notes.changesLayout(from: model.noteSettings)
+                        model.noteSettings = notes
+                        if rebuild {
+                            if model.hasRunInProgress { arena.reset() }
+                            rebuildArena()
+                        } else {
+                            arena.updateCrusherSpeed(notes.speedPercent)
+                        }
+                    } else if model.mode.supportsCustomization, config != model.configuration {
+                        model.apply(config)
+                        if model.hasRunInProgress {
+                            arena.updatePhysics(model.configuration)
+                        } else {
+                            rebuildArena()
+                        }
                     }
+                    showPhysics = false
                 }
-                showPhysics = false
             }
         }
         .sheet(isPresented: $showAchievements) {
@@ -607,7 +636,9 @@ struct ContentView: View {
         .frame(maxWidth: 600, maxHeight: .infinity)
         .background(Color(uiColor: C.background))
     }
-    private let placementHint = "Tap to place a ball, or drag to aim"
+    private var placementHint: String {
+        model.mode == .infection ? "Tap an open spot or drag to aim the green ball" : "Tap to place a ball, or drag to aim"
+    }
     private var showingPlacementHint: Bool {
         model.resourcesReady && model.showPlacementHint && model.phase == .ready && model.mode != .lastBallStanding
     }
@@ -619,8 +650,17 @@ struct ContentView: View {
         case .finished: return model.mode == .arenaFill ? "Arena full" : "Round complete"
         }
     }
+    private var progressTint: Color {
+        switch model.mode {
+        case .infection: .green
+        case .lastBallStanding: model.survivorPick?.tint ?? .pink
+        default: .pink
+        }
+    }
+
     @ViewBuilder private var progress: some View {
         switch model.mode {
+        case .infection: ProgressView(value: Double(model.infectedCount) / Double(model.infectionSettings.total))
         case .notes: ProgressView(value: Double(model.litNotes) / Double(model.noteCount))
         case .survival: SurvivalProgress(clock: model.clock, target: model.survivalTarget)
         case .arenaFill: ProgressView(value: Double(model.balls) / Double(model.configuration.maximumBalls))
@@ -686,7 +726,7 @@ struct ContentView: View {
     }
 
     @ViewBuilder private var customizePhysicsButton: some View {
-        if model.mode != .survival {
+        if model.mode.supportsCustomization {
             Button { showPhysics = true } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "slider.horizontal.3")
@@ -807,6 +847,7 @@ struct ContentView: View {
                                 HStack(spacing: 14) {
                                     Group {
                                         switch mode {
+                                        case .infection: Image(systemName: "circle.hexagongrid.fill")
                                         case .notes: Image(systemName: "music.note")
                                         case .survival: Image(systemName: "timer")
                                         case .arenaFill: Image(systemName: "square.stack.3d.up")
@@ -829,7 +870,17 @@ struct ContentView: View {
                             .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
-                    if draftMode == .survival {
+                    if draftMode == .infection {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label("Infect all \(model.infectionSettings.total) balls", systemImage: "circle.hexagongrid.fill")
+                                .font(.headline).foregroundStyle(.green)
+                            Text("Launch one green ball into \(model.infectionSettings.uninfected) white balls. Each infected ball spreads on contact for \(model.infectionSettings.duration.formatted()) seconds, then turns dark green and stops spreading.")
+                            Text("Dark green balls still count. If the last bright green ball fades while any white balls remain, you lose.")
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(16)
+                        .background(.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+                    } else if draftMode == .survival {
                         let level = model.survivalLevels[draftLevel - 1]
                         HStack(spacing: 14) {
                             ArenaPreview(arena: level.arenaType).stroke(lineWidth: 1.5)
@@ -955,6 +1006,10 @@ struct ContentView: View {
 
     private var resultHeading: (title: String, icon: String, tint: Color) {
         switch model.mode {
+        case .infection:
+            return model.infectedCount == model.infectionSettings.total
+                ? ("All balls infected!", "circle.hexagongrid.fill", .green)
+                : ("Infection died out", "hourglass", .pink)
         case .arenaFill:
             return model.result?.newRecord == true
                 ? ("New longest run!", "trophy.fill", .yellow)
@@ -976,7 +1031,7 @@ struct ContentView: View {
 
     private var resultHeader: some View {
         let heading = resultHeading
-        let celebrate = model.mode == .notes || (model.mode == .lastBallStanding &&
+        let celebrate = model.mode == .notes || (model.mode == .infection && model.infectedCount == model.infectionSettings.total) || (model.mode == .lastBallStanding &&
             model.survivingColor != nil && model.survivingColor == model.survivorPick)
         return VStack(spacing: 6) {
             ZStack {
@@ -1096,9 +1151,11 @@ struct ContentView: View {
                     modeAndArenaLabel
                 }
             }
-            GameStats(model: model, accent: selectionColor)
+            if !showingGameResult || model.mode != .infection || !model.infectionSettings.isCustom {
+                GameStats(model: model, accent: selectionColor)
+            }
             gameActions
-            if model.mode != .survival {
+            if model.mode.supportsCustomization {
                 Divider()
                 customizePhysicsButton
             }
@@ -1163,6 +1220,65 @@ struct SettingsView: View {
     }
 }
 
+private struct InfectionSettingsView: View {
+    @ObservedObject var model: GameModel
+    @State private var draft: InfectionSettings
+    @State private var confirmRestart = false
+    @Environment(\.dismiss) private var dismiss
+    let onApply: (InfectionSettings) -> Void
+
+    init(model: GameModel, onApply: @escaping (InfectionSettings) -> Void) {
+        self.model = model
+        self.onApply = onApply
+        _draft = State(initialValue: model.infectionSettings)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Stepper("Uninfected balls: \(draft.uninfected)", value: $draft.uninfected, in: InfectionSettings.countRange)
+                    Slider(value: Binding(get: { Double(draft.uninfected) },
+                                          set: { draft.uninfected = Int($0.rounded()) }),
+                           in: Double(InfectionSettings.countRange.lowerBound)...Double(InfectionSettings.countRange.upperBound), step: 1)
+                        .accessibilityLabel("Uninfected balls")
+                } header: {
+                    Text("Infection")
+                } footer: {
+                    Text("Your green ball brings the total to \(draft.total).")
+                }
+                Section {
+                    control("Ball size", $draft.radius, InfectionSettings.radiusRange, step: 1, unit: "pt")
+                    control("Ball speed", $draft.speed, InfectionSettings.speedRange, step: 5, unit: "pt/s")
+                    control("Contagious time", $draft.duration, InfectionSettings.durationRange, step: 0.1, unit: "s")
+                } footer: {
+                    Text("Each ball spreads infection for this long before turning dark green. The timer starts separately for each ball.")
+                }
+                Section {
+                    Button("Restore Infection defaults") { draft = InfectionSettings() }
+                }
+            }
+            .navigationTitle("Customize")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        if draft == model.infectionSettings { dismiss() }
+                        else if model.hasRunInProgress { confirmRestart = true }
+                        else { onApply(draft) }
+                    }
+                }
+            }
+            .alert("Restart Infection?", isPresented: $confirmRestart) {
+                Button("Restart", role: .destructive) { onApply(draft) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Changing these settings clears the current round and resets the timer.")
+            }
+        }
+    }
+}
+
 private struct PhysicsView: View {
     @ObservedObject var model: GameModel
     @State private var draft: GameConfiguration
@@ -1193,7 +1309,7 @@ private struct PhysicsView: View {
                     Section {
                         Button("Restore Soundwave defaults") { notes = NoteSettings() }
                     }
-                } else if model.mode != .survival {
+                } else if model.mode.supportsCustomization {
                     Section("Ball physics") {
                         control("Ball size", $draft.ballRadius, 3...10, step: 0.5, unit: "")
                         Toggle("Gravity", isOn: $draft.gravityEnabled)
@@ -1275,15 +1391,16 @@ private struct PhysicsView: View {
         Binding(get: { Double(value.wrappedValue) * 180 / .pi }, set: { value.wrappedValue = CGFloat($0 * .pi / 180) })
     }
 
-    private func control<T: BinaryFloatingPoint>(_ title: String, _ value: Binding<T>, _ range: ClosedRange<T>, step: T, unit: String) -> some View  {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title)
-                Spacer()
-                Text(Double(value.wrappedValue).formatted(.number.precision(.fractionLength(0...2))) + (unit.isEmpty ? "" : " " + unit)).monospacedDigit().foregroundStyle(.secondary)
-            }
-            Slider(value: Binding<Double>(get: { Double(value.wrappedValue) }, set: { value.wrappedValue = T($0) }), in: Double(range.lowerBound)...Double(range.upperBound), step: Double(step))
-                .accessibilityLabel(title)
+}
+
+private func control<T: BinaryFloatingPoint>(_ title: String, _ value: Binding<T>, _ range: ClosedRange<T>, step: T, unit: String) -> some View  {
+    VStack(alignment: .leading, spacing: 6) {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(Double(value.wrappedValue).formatted(.number.precision(.fractionLength(0...2))) + (unit.isEmpty ? "" : " " + unit)).monospacedDigit().foregroundStyle(.secondary)
         }
+        Slider(value: Binding<Double>(get: { Double(value.wrappedValue) }, set: { value.wrappedValue = T($0) }), in: Double(range.lowerBound)...Double(range.upperBound), step: Double(step))
+            .accessibilityLabel(title)
     }
 }

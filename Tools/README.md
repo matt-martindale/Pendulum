@@ -5,3 +5,14 @@ From the repository root on a Mac with Xcode and Metal, run `Tools/playtest.sh 2
 Each shuffled group of six covers VIBEBALL, piston and spinner once with gravity and once without. Targets range from 10 to 59 seconds. Each candidate gets 100 independent single-ball launches in the game's SpriteKit scene at 60 Hz. The runner uses a simulated clock and skips audio, haptics, particles and progress updates. Launches sample valid positions, directions and 1–360 frames of idle motion. With gravity on, launch speed ranges from 30 to 210 points per second. With gravity off, the level's ballSpeed controls motion. No taps or player strategy are modeled.
 
 Treat the ratings as rough comparisons. For example, 50 wins out of 100 gives a sampling uncertainty of roughly ±10 percentage points at 95% confidence. The seed controls the inputs, but physics may vary across OS versions or devices. Review candidates on a phone before copying a factory call into the levels array in Vibeball/SurvivalLevel.swift.
+
+# Infection checks
+
+Run these from the repository root on macOS with Xcode installed.
+
+```sh
+swiftc -D SURVIVAL_BENCHMARK Vibeball/{GameConfiguration,GameModel,SurvivalLevel,ArenaScene}.swift Tools/InfectionCheck.swift -o /private/tmp/VibeInfectionCheck
+/private/tmp/VibeInfectionCheck
+```
+
+The rule checks cover immediate spread, independent expiration, permanent neutrality, and both outcomes. With Metal available, the runner also simulates ten default rounds and four rounds at the minimum and maximum settings at 60 Hz. It checks initial ball spacing, settings persistence, round completion, and reset. Win counts vary between runs.

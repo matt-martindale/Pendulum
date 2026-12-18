@@ -29,8 +29,76 @@ struct NoteSettings: Equatable {
     }
 }
 
+struct InfectionSettings: Codable, Equatable {
+    // Cap the spiral before neighboring balls start to overlap.
+    static let countRange = 1...150
+    static let radiusRange: ClosedRange<CGFloat> = 3...10
+    static let speedRange: ClosedRange<Double> = 10...250
+    static let durationRange: ClosedRange<Double> = 0.5...10
+    static let neutralColor = UIColor(red: 0.17, green: 0.32, blue: 0.26, alpha: 1)
+    var uninfected = 99
+    var radius: CGFloat = 5
+    var speed = 25.0
+    var duration = 6.0
+    var total: Int { uninfected + 1 }
+
+    var isCustom: Bool { self != InfectionSettings() }
+
+    static func load(from defaults: UserDefaults) -> Self {
+        guard let data = defaults.data(forKey: "infectionSettings"),
+              let saved = try? JSONDecoder().decode(Self.self, from: data),
+              countRange.contains(saved.uninfected), radiusRange.contains(saved.radius),
+              speedRange.contains(saved.speed),
+              durationRange.contains(saved.duration) else { return Self() }
+        if !defaults.bool(forKey: "infectionSettings.v2"),
+           saved == Self(uninfected: 99, radius: 9, speed: 55, duration: 1.5) {
+            return Self()
+        }
+        return saved
+    }
+}
+
+struct InfectionRun {
+    let settings: InfectionSettings
+    // The launcher is added after all the white balls.
+    var seed: Int { settings.uninfected }
+
+    init(settings: InfectionSettings = InfectionSettings()) {
+        self.settings = settings
+    }
+
+    private var infected = Set<Int>()
+    private var deadlines: [Int: TimeInterval] = [:]
+    var count: Int { infected.count }
+    var contagious: Int { deadlines.count }
+    var won: Bool { count == settings.total }
+    var earnsOutbreak: Bool { won && !settings.isCustom }
+    var finished: Bool { won || (count > 0 && contagious == 0) }
+
+    mutating func start() {
+        infected = [seed]
+        deadlines = [seed: settings.duration]
+    }
+
+    mutating func contact(_ a: Int, _ b: Int, at time: TimeInterval) -> Int? {
+        let target: Int
+        if let end = deadlines[a], time < end { target = b }
+        else if let end = deadlines[b], time < end { target = a }
+        else { return nil }
+        guard infected.insert(target).inserted else { return nil }
+        deadlines[target] = time + settings.duration
+        return target
+    }
+
+    mutating func expire(at time: TimeInterval) -> [Int] {
+        let expired = deadlines.compactMap { id, end in time >= end ? id : nil }
+        for id in expired { deadlines[id] = nil }
+        return expired
+    }
+}
+
 enum Achievement: String, CaseIterable {
-    case firstCrush, instantSquish, overload, survivor, veteran, againstAllOdds, perfectHarmony, unstoppable
+    case firstCrush, instantSquish, overload, survivor, veteran, againstAllOdds, perfectHarmony, outbreak, unstoppable
 
     static func qualifiesForInstantSquish(_ elapsed: TimeInterval) -> Bool {
         (0...0.05).contains(elapsed)
@@ -54,6 +122,7 @@ enum Achievement: String, CaseIterable {
         case .veteran: return ("Veteran", "Reach level 25 in Survival.")
         case .againstAllOdds: return ("Against All Odds", "Pick the winner in Last Ball Standing.")
         case .perfectHarmony: return ("Perfect Harmony", "Light all 64 Soundwave notes with one ball.")
+        case .outbreak: return ("Outbreak", "Infect every ball in Infection using the default settings.")
         case .unstoppable: return ("Unstoppable", "Beat all 50 Survival levels.")
         }
     }
@@ -114,6 +183,9 @@ final class GameModel: ObservableObject {
         case survival = "Survival"
         case notes = "Soundwave"
         case lastBallStanding = "Last Ball Standing"
+        case infection = "Infection"
+
+        var supportsCustomization: Bool { self != .survival }
     }
     enum Phase { case ready, running, paused, finished }
     var hasRunInProgress: Bool { phase == .running || phase == .paused }
@@ -139,6 +211,7 @@ final class GameModel: ObservableObject {
     static let noteBallLimit = 32
     static let noteRange = 1...64
     var arenaType: Arena {
+        if mode == .infection { return .circle }
         if mode == .notes { return noteArena }
         if mode == .survival { return currentLevel.arenaType }
         return manualArena
@@ -149,6 +222,13 @@ final class GameModel: ObservableObject {
     private var currentLevel: SurvivalLevel { survivalLevels[survivalLevel - 1] }
     var survivalTarget: TimeInterval { currentLevel.seconds }
     var arenaConfiguration: GameConfiguration {
+        if mode == .infection {
+            var arena = GameConfiguration.defaults
+            arena.ballRadius = infectionSettings.radius
+            arena.zeroGravityLaunchSpeed = CGFloat(infectionSettings.speed)
+            arena.maximumBalls = infectionSettings.total
+            return arena
+        }
         if mode == .notes { return .defaults }
         return mode == .survival ? currentLevel.arena : configuration
     }
@@ -158,6 +238,21 @@ final class GameModel: ObservableObject {
     @Published var survivorPick: SurvivorColor?
     @Published var survivingColor: SurvivorColor?
     @Published var showingSurvivorLoss = false
+    @Published var infectedCount = 0
+    @Published var contagiousCount = 0
+    @Published private(set) var infectionSettings = InfectionSettings()
+
+    func applyInfectionSettings(_ settings: InfectionSettings) {
+        infectionSettings = settings
+        UserDefaults.standard.set(try? JSONEncoder().encode(settings), forKey: "infectionSettings")
+        UserDefaults.standard.set(true, forKey: "infectionSettings.v2")
+        infectedCount = 0
+        contagiousCount = 0
+        balls = 0
+        elapsed = 0
+        phase = .ready
+    }
+
     let clock = RunClock()
     var elapsed: Double {
         get { clock.elapsed }
@@ -198,6 +293,7 @@ final class GameModel: ObservableObject {
     init() {
         survivalLevels = SurvivalLevel.levels
         let d = UserDefaults.standard
+        infectionSettings = InfectionSettings.load(from: d)
         let savedArena = d.string(forKey: "arenaType") ?? ""
         let selectedArena: Arena
         switch savedArena {

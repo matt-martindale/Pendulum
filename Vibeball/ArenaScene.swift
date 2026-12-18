@@ -137,6 +137,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     #endif
     private let launchDeadZone: CGFloat = 6
     private var balls: [Int: SKSpriteNode] = [:]
+    private var infection = InfectionRun()
+    private static let contagiousColor = UIColor(red: 0.26, green: 1, blue: 0.34, alpha: 1)
+    private static let whiteTexture = makeBallTexture(color: .white)
+    private static let contagiousTexture = makeBallTexture(color: contagiousColor)
+    private static let neutralTexture = makeBallTexture(color: InfectionSettings.neutralColor, muted: true)
     #if !SURVIVAL_BENCHMARK
     private var trails: [Int: BallTrail] = [:]
     #endif
@@ -209,7 +214,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         // Load in parallel with scene attachment, even when playback is muted.
         let audio = DispatchGroup()
         preparation.enter()
-        let textures = model?.mode == .survival ? [firstBallTexture] : Self.ballTextures
+        let textures: [SKTexture] = switch model?.mode {
+        case .infection: [Self.whiteTexture, Self.contagiousTexture, Self.neutralTexture]
+        case .survival: [firstBallTexture]
+        default: Self.ballTextures
+        }
         SKTexture.preload(textures) { [preparation] in preparation.leave() }
         if let model, model.mode == .notes {
             crusher = SpinningCrusher(center: C.center, scale: CGFloat(model.noteSettings.sizePercent / 100), baseGlow: 5)
@@ -249,7 +258,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         launchGuide.lineWidth = 2
         launchGuide.isHidden = true
         addChild(launchGuide)
-        preparedBall = makeBall(texture: firstBallTexture)
+        prepareBalls()
     }
     override func didFinishUpdate() {
         #if !SURVIVAL_BENCHMARK
@@ -375,6 +384,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         ring.physicsBody = SKPhysicsBody(edgeLoopFrom: CGPath(ellipseIn: CGRect(x: -config.arenaRadius,y: -config.arenaRadius,width: config.arenaRadius*2,height: config.arenaRadius*2), transform: nil))
         ring.physicsBody?.categoryBitMask = PhysicsCategory.wall; ring.physicsBody?.restitution = 1; ring.physicsBody?.friction = 0
         arenaLayer.addChild(ring)
+        if model?.mode == .infection { return }
         if arenaType == .vortex, let crusher {
             setupSpinnerFloor()
             arenaLayer.addChild(crusher.node)
@@ -490,25 +500,96 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             }
         }
     }
-    private static func makeBallTexture(color: UIColor) -> SKTexture {
+    private static func makeBallTexture(color: UIColor, muted: Bool = false) -> SKTexture {
         #if SURVIVAL_BENCHMARK
         return SKTexture(image: NSImage(size: CGSize(width: 32, height: 32)))
         #else
         let image = UIGraphicsImageRenderer(size: CGSize(width: 32,height: 32)).image { ctx in
             let c = ctx.cgContext; let mid = CGPoint(x:16,y:16)
-            c.setShadow(offset:.zero,blur:6,color:color.cgColor); c.setFillColor(color.cgColor); c.fillEllipse(in:CGRect(x:8,y:8,width:16,height:16)); c.setShadow(offset:.zero,blur:0,color:nil)
+            if !muted { c.setShadow(offset: .zero, blur: 6, color: color.cgColor) }
+            c.setFillColor(color.cgColor)
+            c.fillEllipse(in: CGRect(x: 8, y: 8, width: 16, height: 16))
+            guard !muted else { return }
+            c.setShadow(offset: .zero, blur: 0, color: nil)
             c.setFillColor(UIColor.white.withAlphaComponent(0.65).cgColor); c.fillEllipse(in:CGRect(x:mid.x-5,y:mid.y-5,width:5,height:5))
         }
         return SKTexture(image:image)
         #endif
     }
+    private func prepareBalls() {
+        guard let model, model.mode == .infection else {
+            preparedBall = makeBall(texture: firstBallTexture)
+            return
+        }
+        infection = InfectionRun(settings: model.infectionSettings)
+        // A golden-angle spiral leaves the center open for the player's launch.
+        for id in 0..<infection.seed {
+            let angle = CGFloat(id) * .pi * (3 - sqrt(CGFloat(5)))
+            let radius = (config.arenaRadius - 2 * config.ballRadius) * sqrt(CGFloat(id + 6) / CGFloat(infection.seed + 5))
+            let ball = makeBall(texture: Self.whiteTexture)
+            ball.name = "ball\(id)"
+            ball.position = CGPoint(x: C.center.x + radius * cos(angle), y: C.center.y + radius * sin(angle))
+            ball.physicsBody?.isDynamic = false
+            ball.physicsBody?.contactTestBitMask = PhysicsCategory.ball
+            addChild(ball)
+            balls[id] = ball
+        }
+        nextID = infection.seed
+    }
+
+    private func launchInfection() {
+        infection.start()
+        for (id, ball) in balls where id != infection.seed {
+            let angle = CGFloat.random(in: 0..<(2 * .pi))
+            ball.physicsBody?.isDynamic = true
+            ball.physicsBody?.velocity = constantSpeedVelocity(CGVector(dx: cos(angle), dy: sin(angle)))
+        }
+        model?.infectedCount = 1
+        model?.contagiousCount = 1
+    }
+
+    private func spreadInfection(_ contact: SKPhysicsContact) {
+        guard contact.bodyA.categoryBitMask == PhysicsCategory.ball,
+              contact.bodyB.categoryBitMask == PhysicsCategory.ball,
+              let first = contact.bodyA.node?.name, let second = contact.bodyB.node?.name,
+              let a = Int(first.dropFirst(4)), let b = Int(second.dropFirst(4)),
+              let target = infection.contact(a, b, at: elapsed), let ball = balls[target] else { return }
+        ball.texture = Self.contagiousTexture
+        #if !SURVIVAL_BENCHMARK
+        if !UIAccessibility.isReduceMotionEnabled {
+            trails[target] = BallTrail(ball: ball, color: Self.contagiousColor)
+        }
+        #endif
+    }
+
+    private func updateInfection(_ model: GameModel) {
+        for id in infection.expire(at: elapsed) {
+            balls[id]?.texture = Self.neutralTexture
+            #if !SURVIVAL_BENCHMARK
+            trails.removeValue(forKey: id)?.reset()
+            #endif
+        }
+        if model.infectedCount != infection.count {
+            model.infectedCount = infection.count
+            if soundEnabled { crushAudio.play() }
+        }
+        if model.contagiousCount != infection.contagious { model.contagiousCount = infection.contagious }
+        if infection.finished {
+            if infection.earnsOutbreak { model.unlock(.outbreak) }
+            finishTimedRun(at: elapsed)
+        }
+    }
+
     private func spawn(at p: CGPoint, velocity: CGVector = .zero) {
         guard balls.count < config.maximumBalls else { return }
         let id = nextID; nextID += 1
         let textures = Self.ballTextures
         let paletteCount = model?.mode == .lastBallStanding ? textures.count : C.palette.count
         let ball: SKSpriteNode
-        if id == 0 {
+        if model?.mode == .infection {
+            ball = makeBall(texture: Self.contagiousTexture)
+            ball.physicsBody?.contactTestBitMask = PhysicsCategory.ball
+        } else if id == 0 {
             // A level or mode change can reuse a scene with identical physics.
             let texture = firstBallTexture
             ball = preparedBall ?? makeBall(texture: texture)
@@ -524,8 +605,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         balls[id] = ball
         #if !SURVIVAL_BENCHMARK
         if !UIAccessibility.isReduceMotionEnabled {
-            let color = model?.mode == .survival ? C.survivalBallColor(level: model?.survivalLevel ?? 1)
-                : C.survivorPalette[id % paletteCount]
+            let color: UIColor = switch model?.mode {
+            case .infection: Self.contagiousColor
+            case .survival: C.survivalBallColor(level: model?.survivalLevel ?? 1)
+            default: C.survivorPalette[id % paletteCount]
+            }
             trails[id] = BallTrail(ball: ball, color: color)
         }
         #endif
@@ -663,6 +747,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         return CGPoint(x: point.x, y: point.y + (point.y < C.center.y ? -gap : gap))
     }
     private func valid(_ p: CGPoint) -> Bool {
+        if model?.mode == .infection {
+            return hypot(p.x - C.center.x, p.y - C.center.y) < config.arenaRadius - config.ballRadius &&
+                balls.values.allSatisfy { hypot(p.x - $0.position.x, p.y - $0.position.y) > 2 * config.ballRadius }
+        }
         guard !obstaclePlacementMasks.contains(where: { $0.contains(p) }) else { return false }
         if let crusher {
             let inset = config.ballRadius + 1
@@ -747,6 +835,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let point = touch.location(in: self)
         return CGVector(dx: launchGuide.position.x - point.x, dy: launchGuide.position.y - point.y)
     }
+    private var launchGuideColor: UIColor {
+        guard valid(launchGuide.position) else { return .systemRed }
+        return model?.mode == .infection ? Self.contagiousColor : .white
+    }
+
     private func updateLaunchGuide(for touch: UITouch) {
         let pull = launchPull(for: touch)
         let radius = config.ballRadius
@@ -764,7 +857,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             guide.addLine(to: CGPoint(x: tip.x - unit.dx * 7 + unit.dy * 4, y: tip.y - unit.dy * 7 - unit.dx * 4))
         }
         launchGuide.path = guide
-        launchGuide.strokeColor = valid(launchGuide.position) ? .white : .systemRed
+        launchGuide.strokeColor = launchGuideColor
         launchGuide.isHidden = false
     }
     #endif
@@ -811,6 +904,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         beginRun()
     }
     private func beginRun() {
+        if model?.mode == .infection { launchInfection() }
         elapsed = 0
         accumulatedActiveTime = 0
         activeRunStart = CACurrentMediaTime()
@@ -1052,7 +1146,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         if arenaType == .piston { positionPiston(face: raisedFace) }
         lastWhooshImpact = nil
         particleLayer.removeAllChildren()
-        preparedBall = makeBall(texture: firstBallTexture)
+        model?.infectedCount = 0
+        model?.contagiousCount = 0
+        prepareBalls()
         model?.survivingColor = nil
         model?.showingSurvivorLoss = false
         accumulatedActiveTime=0; activeRunStart=nil; prepareHaptics()
@@ -1236,7 +1332,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
         #if !SURVIVAL_BENCHMARK
         if launchTouch != nil {
-            launchGuide.strokeColor = valid(launchGuide.position) ? .white : .systemRed
+            launchGuide.strokeColor = launchGuideColor
         }
         #endif
         if arenaType == .round, resourcesReady, abs(old) < config.swingAngle, abs(bladeAngle) == config.swingAngle {
@@ -1300,6 +1396,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
     func didBegin(_ contact: SKPhysicsContact) {
         guard model?.phase == .running else { return }
+        if model?.mode == .infection {
+            spreadInfection(contact)
+            return
+        }
         if let border, let model {
             if contact.bodyA.node === border.node || contact.bodyB.node === border.node {
                 border.hit(contact.contactPoint, model: model, soundEnabled: soundEnabled)
@@ -1483,6 +1583,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     override func didSimulatePhysics() {
         defer { floorContacts.removeAll(keepingCapacity: true) }
         guard model?.phase == .running else { pending.removeAll(); return }
+        if let model, model.mode == .infection {
+            updateInfection(model)
+            if infection.finished { return }
+        }
         if let model, model.mode == .notes, model.litNotes == model.noteCount {
             if model.litNotes == 64, balls.count == 1, firstCrush == nil, pending.isEmpty {
                 model.unlock(.perfectHarmony)
