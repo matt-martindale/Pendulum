@@ -18,9 +18,10 @@ struct ColorWarsSettings: Codable, Equatable {
     static let speedRange = 30.0...210.0
     var layers = 2
     var ballsPerTeam = 3
-    var speed = 100.0
+    static let defaultSpeed = 100.0
+    var speed: Double
 
-    init(layers: Int = 2, ballsPerTeam: Int = 3, speed: Double = 100) {
+    init(layers: Int = 2, ballsPerTeam: Int = 3, speed: Double = Self.defaultSpeed) {
         self.layers = layers
         self.ballsPerTeam = ballsPerTeam
         self.speed = speed
@@ -30,13 +31,14 @@ struct ColorWarsSettings: Codable, Equatable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         layers = try values.decode(Int.self, forKey: .layers)
         ballsPerTeam = try values.decode(Int.self, forKey: .ballsPerTeam)
-        speed = try values.decodeIfPresent(Double.self, forKey: .speed) ?? speed
+        let savedSpeed = try values.decodeIfPresent(Double.self, forKey: .speed) ?? Self.defaultSpeed
+        speed = Self.speedRange.contains(savedSpeed) ? savedSpeed : Self.defaultSpeed
     }
 
     static func load() -> Self {
         guard let data = UserDefaults.standard.data(forKey: "colorWarsSettings"),
               let saved = try? JSONDecoder().decode(Self.self, from: data),
-              speedRange.contains(saved.speed), layerRange.contains(saved.layers), ballRange.contains(saved.ballsPerTeam) else { return Self() }
+              layerRange.contains(saved.layers), ballRange.contains(saved.ballsPerTeam) else { return Self() }
         return saved
     }
 }

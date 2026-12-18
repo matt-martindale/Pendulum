@@ -7,6 +7,16 @@ typealias UIColor = NSColor
 @main
 enum ColorWarsCheck {
     static func main() {
+        let defaults = ColorWarsSettings()
+        precondition(defaults.speed == 100)
+        for speed in [nil, 260, 150] as [Int?] {
+            var fields = ["layers": 4, "ballsPerTeam": 6]
+            fields["speed"] = speed
+            let saved = try! JSONEncoder().encode(fields)
+            let restored = try! JSONDecoder().decode(ColorWarsSettings.self, from: saved)
+            precondition(restored == ColorWarsSettings(layers: 4, ballsPerTeam: 6, speed: speed == 150 ? 150 : defaults.speed))
+        }
+        print("Default and saved speeds passed")
         var score = WarScore()
         var brick = WarBrick.center(nil)
         precondition(brick.hit(by: .cyan, score: &score) == .painted)
@@ -26,8 +36,8 @@ enum ColorWarsCheck {
         guard let device = MTLCreateSystemDefaultDevice() else { return }
         checkAim(device)
         checkCrossing(device)
-        for settings in [ColorWarsSettings(), ColorWarsSettings(layers: 1, ballsPerTeam: 1, speed: 60),
-                         ColorWarsSettings(layers: 5, ballsPerTeam: 8, speed: 500)] {
+        for settings in [ColorWarsSettings(), ColorWarsSettings(layers: 1, ballsPerTeam: 1, speed: ColorWarsSettings.speedRange.lowerBound),
+                         ColorWarsSettings(layers: 5, ballsPerTeam: 8, speed: ColorWarsSettings.speedRange.upperBound)] {
             let model = GameModel(candidate: SurvivalLevel.levels[0])
             model.mode = .colorWars
             model.warSettings = settings
@@ -60,13 +70,15 @@ enum ColorWarsCheck {
                 scene.pauseRun()
                 precondition(model.phase == .paused)
                 scene.resumeRun()
-                for _ in 0..<(60 * 600) {
+                // Give slower rounds the same travel distance before timing out.
+                let seconds = max(600, Int(600 * ColorWarsSettings.defaultSpeed / settings.speed))
+                for _ in 0..<(60 * seconds) {
                     frame += 1
                     scene.stepTrial(renderer, frame: frame, launchFrame: start)
                     if model.phase == .finished { break }
                 }
                 print(settings, model.elapsed, model.warScore)
-                precondition(model.phase == .finished && model.warScore.winner != nil)
+                precondition(model.phase == .finished && model.warScore.winner != nil, "\(settings) timed out at \(model.warScore)")
                 precondition(scene["//target"].count == 2 * WarScore.targetCount - model.warScore[.cyan] - model.warScore[.pink])
                 scene.reset()
                 precondition(model.phase == .ready && model.warScore == WarScore())
@@ -96,7 +108,7 @@ enum ColorWarsCheck {
                 precondition(abs(x * aim.dy - y * aim.dx) / hypot(aim.dx, aim.dy) < 0.1)
             }
             let dx = pink.position.x - point.x, dy = pink.position.y - point.y
-            precondition(dx * aim.dx + dy * aim.dy > 0 && hypot(dx, dy) > 35)
+            precondition(dx * aim.dx + dy * aim.dy > 0 && hypot(dx, dy) > CGFloat(model.warSettings.speed) * 0.15)
             scene.reset()
         }
         print("Pink ball follows all five aim directions before impact")
@@ -114,7 +126,8 @@ enum ColorWarsCheck {
         scene.stepTrial(renderer, frame: 0, launchFrame: 0)
         scene.startColorWars(at: CGPoint(x: C.center.x + 80, y: C.center.y), aim: CGVector(dx: -4, dy: 3))
         let launch = scene.childNode(withName: "ball1")!.physicsBody!.velocity
-        precondition(abs(launch.dx + 208) < 0.1 && abs(launch.dy - 156) < 0.1)
+        let speed = CGFloat(model.warSettings.speed)
+        precondition(abs(launch.dx + speed * 0.8) < 0.1 && abs(launch.dy - speed * 0.6) < 0.1)
         scene.childNode(withName: "ball0")?.removeFromParent()
         let pink = scene.childNode(withName: "ball1")!
         let brick = scene["//centerBrick"][4] as! SKShapeNode
@@ -125,9 +138,9 @@ enum ColorWarsCheck {
         let pinkFill = left.fillColor, cyanFill = right.fillColor
         precondition(pinkFill.usingColorSpace(.sRGB)!.redComponent > cyanFill.usingColorSpace(.sRGB)!.redComponent)
         var frame = 0
-        func shoot(x: CGFloat, dx: CGFloat, frames: Int) {
+        func shoot(x: CGFloat, dx: CGFloat, distance: CGFloat) {
             pink.position = CGPoint(x: x, y: brick.position.y)
-            for _ in 0..<frames {
+            for _ in 0..<(Int(distance * 60 / speed) + 5) {
                 frame += 1
                 pink.physicsBody?.velocity = CGVector(dx: dx, dy: 0)
                 scene.stepTrial(renderer, frame: frame, launchFrame: 0)
@@ -135,13 +148,13 @@ enum ColorWarsCheck {
             }
             precondition(pink.physicsBody!.velocity.dx * dx < 0)
         }
-        shoot(x: C.center.x + 100, dx: 260, frames: 25)
+        shoot(x: C.center.x + 100, dx: speed, distance: 100)
         precondition(right.parent != nil && right.fillColor == cyanFill)
-        shoot(x: C.center.x + 80, dx: -260, frames: 25)
+        shoot(x: C.center.x + 80, dx: -speed, distance: 100)
         precondition(brick.parent != nil && brick.fillColor == pinkFill && pink.position.x > C.center.x)
-        shoot(x: C.center.x + 80, dx: -260, frames: 25)
+        shoot(x: C.center.x + 80, dx: -speed, distance: 100)
         precondition(brick.parent == nil && model.warScore == WarScore())
-        shoot(x: C.center.x + 80, dx: -260, frames: 70)
+        shoot(x: C.center.x + 80, dx: -speed, distance: 270)
         precondition(pink.position.x < C.center.x && left.parent == nil && model.warScore[.pink] == 1)
         print("Board layout, target protection, wall breach and crossing passed")
     }
