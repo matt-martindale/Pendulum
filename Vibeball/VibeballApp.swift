@@ -109,25 +109,6 @@ private struct ArenaPreview: Shape {
     }
 }
 
-private struct PopupButtonStyle: ButtonStyle {
-    let border: Color
-
-    func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 12)
-        configuration.label
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 46)
-            .background(Color(uiColor: C.background), in: shape)
-            .overlay {
-                shape.strokeBorder(border, lineWidth: configuration.isPressed ? 3 : 1.5)
-            }
-            .contentShape(shape)
-    }
-}
-
 @main struct VibeballApp: App {
     var body: some Scene { WindowGroup { ContentView().preferredColorScheme(.dark) } }
 }
@@ -238,7 +219,7 @@ private struct AchievementsView: View {
     }
 }
 
-private struct PauseEntrance: ViewModifier {
+private struct GameCardEntrance: ViewModifier {
     let reduceMotion: Bool
     @State private var visible = false
 
@@ -254,7 +235,7 @@ private struct PauseEntrance: ViewModifier {
     }
 }
 
-private struct PauseStats: View {
+private struct GameStats: View {
     @ObservedObject var model: GameModel
     let accent: Color
 
@@ -279,15 +260,25 @@ private struct PauseStats: View {
                 case .arenaFill:
                     metric("Time", GameModel.format(model.elapsed))
                     metric("Balls", "\(model.balls)")
-                    metric("Limit", "\(model.configuration.maximumBalls)")
+                    if let result = model.result {
+                        metric("First crush", result.firstCrush.map(GameModel.format) ?? "—")
+                    } else {
+                        metric("Limit", "\(model.configuration.maximumBalls)")
+                    }
                 case .survival:
                     metric("Level", "\(model.survivalLevel)")
-                    metric("Time left", GameModel.format(max(0, model.survivalTarget - model.elapsed)))
+                    if model.phase == .finished {
+                        metric("Time", GameModel.format(model.elapsed))
+                    } else {
+                        metric("Time left", GameModel.format(max(0, model.survivalTarget - model.elapsed)))
+                    }
                     metric("Gravity", model.arenaConfiguration.gravityEnabled ? "On" : "Off")
                 case .notes:
+                    if model.phase == .finished { metric("Time", GameModel.format(model.elapsed)) }
                     metric("Lit", "\(model.litNotes)")
                     metric("Total", "\(model.noteCount)")
                 case .lastBallStanding:
+                    if model.phase == .finished { metric("Time", GameModel.format(model.elapsed)) }
                     metric("Your pick", model.survivorPick?.title ?? "—").foregroundStyle(bar.tint)
                     metric("Remaining", "\(model.balls) / \(SurvivorColor.allCases.count)")
                 }
@@ -440,7 +431,7 @@ struct ContentView: View {
                         }
                     }
                 }
-                customizePhysicsButton(compact: true)
+                customizePhysicsButton
                     .opacity(model.phase == .ready || model.phase == .running ? 1 : 0)
                 if model.mode == .survival {
                     gravityIndicator
@@ -523,27 +514,10 @@ struct ContentView: View {
         }
         .accessibilityHidden(model.phase == .paused || model.phase == .finished || choosingSurvivor)
         .overlay {
-            if model.phase == .paused {
-                if model.showingSurvivorLoss {
-                    survivorLoss
-                } else {
-                    pauseMenu
-                }
+            if model.phase == .paused || model.phase == .finished {
+                gameMenu
             } else if choosingSurvivor {
                 survivorPicker
-            } else if model.phase == .finished {
-                if model.mode == .survival {
-                    survivalResults
-                } else if model.mode == .lastBallStanding {
-                    survivorResults
-                } else if model.mode == .notes {
-                    resultPopup(won: true, title: "All notes lit!", tint: .yellow) {
-                        Label("\(model.noteCount) \(model.noteCount == 1 ? "note" : "notes") · \(model.noteArena.rawValue)", systemImage: "music.note")
-                            .foregroundStyle(.secondary)
-                    }
-                } else if let result = model.result {
-                    results(result)
-                }
             }
         }
         .allowsHitTesting(model.resourcesReady)
@@ -693,15 +667,15 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder private func customizePhysicsButton(compact: Bool = false) -> some View {
+    @ViewBuilder private var customizePhysicsButton: some View {
         if model.mode != .survival {
             Button { showPhysics = true } label: {
-                HStack(spacing: compact ? 6 : 10) {
+                HStack(spacing: 6) {
                     Image(systemName: "slider.horizontal.3")
                     Text("Customize Physics")
                 }
             }
-            .buttonStyle(SelectionPillStyle(compact: compact))
+            .buttonStyle(SelectionPillStyle(compact: true))
             .disabled(!model.resourcesReady)
         }
     }
@@ -940,90 +914,88 @@ struct ContentView: View {
             .padding(16)
         }
     }
-    private var survivalResults: some View {
-        let won = model.elapsed >= model.survivalTarget
-        let hasNextLevel = model.survivalLevel < model.survivalLevels.count
-        return ZStack {
-            Color.black.opacity(0.68).ignoresSafeArea()
-            VStack(spacing: 16) {
-                Image(systemName: won ? "trophy.fill" : "hourglass")
-                    .font(.system(size: 44))
-                    .foregroundStyle(won ? Color.yellow : Color.pink)
-                    .accessibilityHidden(true)
-                Text(won ? "You beat Level \(model.survivalLevel)!" : "Your ball was squished")
-                    .font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Text(GameModel.format(model.elapsed))
-                    .font(.title.monospacedDigit())
-                if won && !hasNextLevel {
-                    Text("All \(model.survivalLevels.count) levels complete").font(.subheadline).foregroundStyle(.secondary)
-                }
-                Button(won ? (hasNextLevel ? "Next Level" : "Play Again") : "Try Again") {
-                    if survivalReview == .awaitingContinue { survivalReview = .awaitingArena }
-                    let previousArena = model.arenaType
-                    let previousConfiguration = model.arenaConfiguration
-                    let previousObstacles = model.arenaObstacles
-                    arena.reset()
-                    if won && hasNextLevel { model.selectSurvivalLevel(model.survivalLevel + 1) }
-                    if model.arenaType != previousArena || model.arenaConfiguration != previousConfiguration || model.arenaObstacles != previousObstacles {
-                        rebuildArena()
-                    }
-                }
-                .buttonStyle(PopupButtonStyle(border: won ? .yellow : .pink))
-            }
-            .multilineTextAlignment(.center)
-            .padding(28).frame(maxWidth: 340)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26)).padding(24)
+    private var survivalWon: Bool {
+        model.elapsed >= model.survivalTarget
+    }
+
+    private var hasNextLevel: Bool {
+        model.survivalLevel < model.survivalLevels.count
+    }
+
+    private func advanceSurvival() {
+        if survivalReview == .awaitingContinue { survivalReview = .awaitingArena }
+        let previousArena = model.arenaType
+        let previousConfiguration = model.arenaConfiguration
+        let previousObstacles = model.arenaObstacles
+        let advance = survivalWon && hasNextLevel
+        arena.reset()
+        if advance { model.selectSurvivalLevel(model.survivalLevel + 1) }
+        if model.arenaType != previousArena || model.arenaConfiguration != previousConfiguration || model.arenaObstacles != previousObstacles {
+            rebuildArena()
         }
     }
-    private var survivorResults: some View {
-        let survivor = model.survivingColor
-        let won = survivor != nil && survivor == model.survivorPick
-        let title = won ? "You picked the winner!" : survivor == nil ? "No balls survived" : "\(survivor?.title ?? "") wins"
-        return resultPopup(won: won, title: title, tint: survivor?.tint ?? .pink) {
-            if let survivor {
-                Label("\(survivor.title) was the last ball standing", systemImage: "circle.fill")
-                    .foregroundStyle(survivor.tint)
-            }
+
+    private var resultHeading: (title: String, icon: String, tint: Color) {
+        switch model.mode {
+        case .arenaFill:
+            return model.result?.newRecord == true
+                ? ("New longest run!", "trophy.fill", .yellow)
+                : ("Arena full", "hourglass", .pink)
+        case .survival:
+            return survivalWon
+                ? ("You beat Level \(model.survivalLevel)!", "trophy.fill", .yellow)
+                : ("Your ball was squished", "hourglass", .pink)
+        case .notes:
+            return ("All notes lit!", "music.note", .cyan)
+        case .lastBallStanding:
+            if model.showingSurvivorLoss { return ("You lost", "flag.checkered", .pink) }
+            guard let winner = model.survivingColor else { return ("No balls survived", "flag.checkered", .secondary) }
+            return winner == model.survivorPick
+                ? ("You picked the winner!", "party.popper.fill", .yellow)
+                : ("\(winner.title) wins", "flag.checkered", winner.tint)
         }
     }
-    private func resultPopup<Detail: View>(won: Bool, title: String, tint: Color,
-                                           @ViewBuilder detail: () -> Detail) -> some View {
-        ZStack {
-            Color.black.opacity(0.68).ignoresSafeArea()
-            VStack(spacing: 16) {
-                ZStack {
-                    if won {
-                        ForEach(0..<18) { index in
-                            let angle = Double(index) * 2 * .pi / 18
-                            let radius = Double(35 + (index % 3) * 11)
-                            RoundedRectangle(cornerRadius: 1)
-                                .fill(SurvivorColor.allCases[index % SurvivorColor.allCases.count].tint)
-                                .frame(width: 4, height: 8)
-                                .rotationEffect(.radians(angle))
-                                .offset(x: confettiExpanded ? cos(angle) * radius : 0,
-                                        y: confettiExpanded ? sin(angle) * radius * 0.6 : 0)
-                                .opacity(confettiExpanded ? 1 : 0)
-                        }
+
+    private var resultHeader: some View {
+        let heading = resultHeading
+        let celebrate = model.mode == .notes || (model.mode == .lastBallStanding &&
+            model.survivingColor != nil && model.survivingColor == model.survivorPick)
+        return VStack(spacing: 6) {
+            ZStack {
+                if celebrate {
+                    ForEach(0..<18) { index in
+                        let angle = Double(index) * 2 * .pi / 18
+                        let radius = Double(35 + (index % 3) * 11)
+                        RoundedRectangle(cornerRadius: 1)
+                            .fill(SurvivorColor.allCases[index % SurvivorColor.allCases.count].tint)
+                            .frame(width: 4, height: 8)
+                            .rotationEffect(.radians(angle))
+                            .offset(x: confettiExpanded ? cos(angle) * radius : 0,
+                                    y: confettiExpanded ? sin(angle) * radius * 0.6 : 0)
+                            .opacity(confettiExpanded ? 1 : 0)
                     }
-                    Image(systemName: won ? "party.popper.fill" : "flag.checkered")
-                        .font(.system(size: 50))
-                        .foregroundStyle(won ? Color.yellow : Color.secondary)
                 }
-                .frame(height: 68)
-                .accessibilityHidden(true)
-                Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                detail()
-                Text(GameModel.format(model.elapsed)).font(.title3.monospacedDigit())
-                Button("Play Again", action: arena.reset)
-                    .buttonStyle(PopupButtonStyle(border: tint))
-                customizePhysicsButton()
+                Image(systemName: heading.icon)
+                    .font(.system(size: 34, weight: .bold))
+                    .foregroundStyle(heading.tint)
+                    .shadow(color: heading.tint.opacity(0.55), radius: 10)
             }
-            .multilineTextAlignment(.center)
-            .padding(28).frame(maxWidth: 340)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26)).padding(24)
+            .frame(height: celebrate ? 68 : 44)
+            .accessibilityHidden(true)
+            Text(heading.title)
+                .font(.system(.title2, design: .rounded, weight: .black))
+                .accessibilityAddTraits(.isHeader)
+            modeAndArenaLabel
+            if model.mode == .survival && survivalWon && !hasNextLevel {
+                Text("All \(model.survivalLevels.count) levels complete")
+                    .font(.headline).foregroundStyle(.yellow)
+            } else if model.mode == .lastBallStanding, model.showingSurvivorLoss, let pick = model.survivorPick {
+                Label("\(pick.title) was squished", systemImage: "circle.fill")
+                    .foregroundStyle(pick.tint)
+            }
         }
         .onAppear {
-            if won {
+            if celebrate {
                 withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.58)) {
                     confettiExpanded = true
                 }
@@ -1031,78 +1003,85 @@ struct ContentView: View {
         }
         .onDisappear { confettiExpanded = false }
     }
-    private var survivorLoss: some View {
-        ZStack {
-            Color.black.opacity(0.68).ignoresSafeArea()
-            VStack(spacing: 16) {
-                Text("You lost").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                if let pick = model.survivorPick {
-                    Label("\(pick.title) was squished", systemImage: "circle.fill")
-                        .foregroundStyle(pick.tint)
-                }
-                Button("Play Again", action: arena.reset)
-                    .buttonStyle(PopupButtonStyle(border: .pink))
-                customizePhysicsButton()
-                Button("Continue Watching", action: arena.continueWatching)
-                    .buttonStyle(PopupButtonStyle(border: .cyan))
+
+    private func primaryButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(selectionColor.gradient, in: Capsule())
+                .foregroundStyle(.black)
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder private var gameActions: some View {
+        if !showingGameResult {
+            HStack(spacing: 10) {
+                primaryButton("Resume", icon: "play.fill", action: arena.resumeRun)
+                Button("Restart", action: arena.reset)
+                    .buttonStyle(SelectionPillStyle())
+                    .fixedSize(horizontal: true, vertical: false)
             }
-            .multilineTextAlignment(.center)
-            .padding(28).frame(maxWidth: 340)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26)).padding(24)
+        } else if model.mode == .survival {
+            let advance = survivalWon && hasNextLevel
+            primaryButton(advance ? "Next Level" : (survivalWon ? "Play Again" : "Try Again"),
+                          icon: advance ? "forward.fill" : "arrow.counterclockwise", action: advanceSurvival)
+        } else {
+            HStack(spacing: 10) {
+                primaryButton("Play Again", icon: "arrow.counterclockwise", action: arena.reset)
+                if model.showingSurvivorLoss {
+                    Button("Continue Watching", action: arena.continueWatching)
+                        .buttonStyle(SelectionPillStyle())
+                }
+            }
         }
     }
-    private var pauseMenu: some View {
+
+    private var gameMenu: some View {
         ZStack {
             Color.black.opacity(0.52).ignoresSafeArea()
-                .onTapGesture(perform: arena.resumeRun)
+                .onTapGesture { if !showingGameResult { arena.resumeRun() } }
                 .accessibilityHidden(true)
             ViewThatFits(in: .vertical) {
-                pauseCard
-                ScrollView { pauseCard }
+                gameCard
+                ScrollView { gameCard }
                     .frame(maxWidth: 360)
             }
             .padding(16)
         }
     }
 
-    private var pauseCard: some View {
+    private var gameCard: some View {
         let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
         return VStack(spacing: 14) {
-            VStack(spacing: 6) {
-                let icon = Image(systemName: "pause.fill")
-                    .font(.system(size: 32, weight: .bold))
-                    .foregroundStyle(selectionColor)
-                    .accessibilityHidden(true)
-                if reduceMotion {
-                    icon
-                } else {
-                    icon.phaseAnimator([false, true]) { image, bright in
-                        image.shadow(color: selectionColor.opacity(bright ? 0.95 : 0.35), radius: bright ? 14 : 5)
-                    } animation: { _ in .easeInOut(duration: 1.5) }
+            if showingGameResult {
+                resultHeader
+            } else {
+                VStack(spacing: 6) {
+                    let icon = Image(systemName: "pause.fill")
+                        .font(.system(size: 32, weight: .bold))
+                        .foregroundStyle(selectionColor)
+                        .accessibilityHidden(true)
+                    if reduceMotion {
+                        icon
+                    } else {
+                        icon.phaseAnimator([false, true]) { image, bright in
+                            image.shadow(color: selectionColor.opacity(bright ? 0.95 : 0.35), radius: bright ? 14 : 5)
+                        } animation: { _ in .easeInOut(duration: 1.5) }
+                    }
+                    Text("PAUSED")
+                        .font(.system(.title2, design: .rounded, weight: .black))
+                        .tracking(3)
+                        .accessibilityAddTraits(.isHeader)
+                    modeAndArenaLabel
                 }
-                Text("PAUSED")
-                    .font(.system(.title2, design: .rounded, weight: .black))
-                    .tracking(3)
-                    .accessibilityAddTraits(.isHeader)
-                modeAndArenaLabel
             }
-            PauseStats(model: model, accent: selectionColor)
-            HStack(spacing: 10) {
-                Button(action: arena.resumeRun) {
-                    Label("Resume", systemImage: "play.fill")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(selectionColor.gradient, in: Capsule())
-                        .foregroundStyle(.black)
-                }
-                .buttonStyle(.plain)
-                Button("Restart", action: arena.reset)
-                    .buttonStyle(SelectionPillStyle())
-                    .fixedSize(horizontal: true, vertical: false)
-            }
+            GameStats(model: model, accent: selectionColor)
+            gameActions
             if model.mode != .survival {
                 Divider()
-                customizePhysicsButton()
+                customizePhysicsButton
                     .padding(.vertical, 8)
             }
         }
@@ -1121,24 +1100,10 @@ struct ContentView: View {
             .padding(10)
         }
         .shadow(color: .black.opacity(0.32), radius: 20, y: 10)
-        .modifier(PauseEntrance(reduceMotion: reduceMotion))
+        .modifier(GameCardEntrance(reduceMotion: reduceMotion))
     }
 
-    private func results(_ r:GameResult) -> some View {
-        ZStack {
-            Color.black.opacity(0.68).ignoresSafeArea()
-            VStack(spacing:18) {
-                Image(systemName:r.newRecord ? "trophy.fill" : "hourglass").font(.system(size:38)).foregroundStyle(r.newRecord ? Color.yellow : Color.pink)
-                Text(r.newRecord ? "NEW LONGEST RUN" : "ARENA FULL").font(.caption.weight(.bold)).tracking(2)
-                Text(GameModel.format(r.duration)).font(.system(size:46,weight:.bold,design:.rounded)).monospacedDigit()
-                HStack(spacing:24) { stat("BALLS", "\(r.balls)"); stat("FIRST CRUSH",r.firstCrush.map(GameModel.format) ?? "—") }
-                Button("Play Again", action: arena.reset)
-                    .buttonStyle(PopupButtonStyle(border: .pink))
-                customizePhysicsButton()
-            }.padding(28).frame(maxWidth:340).background(.regularMaterial,in:RoundedRectangle(cornerRadius:26)).padding(24)
-        }
-    }
-    private func stat(_ label:String,_ value:String) -> some View { VStack(spacing:4) { Text(value).font(.headline.monospacedDigit()); Text(label).font(.caption2).foregroundStyle(.secondary) } }
+
 }
 
 
