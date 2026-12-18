@@ -311,7 +311,8 @@ struct ContentView: View {
                 case .survival:
                     survivalHeading
                 case .arenaFill:
-                    EmptyView()
+                    Text("Max: \(model.configuration.maximumBalls)")
+                        .font(.headline.monospacedDigit()).foregroundStyle(.secondary)
                 case .lastBallStanding:
                     if model.phase == .ready {
                         Button("Select Color") { showColorPicker = true }
