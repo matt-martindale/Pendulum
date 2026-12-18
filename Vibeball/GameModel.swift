@@ -53,7 +53,7 @@ enum Achievement: String, CaseIterable {
         case .survivor: return ("Survivor", "Beat 10 Survival levels.")
         case .veteran: return ("Veteran", "Reach level 25 in Survival.")
         case .againstAllOdds: return ("Against All Odds", "Pick the winner in Last Ball Standing.")
-        case .perfectHarmony: return ("Perfect Harmony", "Light all 64 notes in one Soundwave run.")
+        case .perfectHarmony: return ("Perfect Harmony", "Light all 64 Soundwave notes with one ball.")
         case .unstoppable: return ("Unstoppable", "Beat all 50 Survival levels.")
         }
     }

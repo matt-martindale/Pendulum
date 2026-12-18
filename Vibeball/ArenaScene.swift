@@ -1374,6 +1374,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         defer { floorContacts.removeAll(keepingCapacity: true) }
         guard model?.phase == .running else { pending.removeAll(); return }
         if let model, model.mode == .notes, model.litNotes == model.noteCount {
+            if model.litNotes == 64, balls.count == 1, firstCrush == nil, pending.isEmpty {
+                model.unlock(.perfectHarmony)
+            }
             pending.removeAll()
             finishTimedRun(at: runTime())
             return
@@ -1831,7 +1834,6 @@ private final class NoteBorder {
         strips[index].glowWidth = 4
         labels[index].fontColor = color
         model.litNotes = lit.count
-        if lit.count == 64 { model.unlock(.perfectHarmony) }
         if soundEnabled { tones[index].play() }
     }
 }

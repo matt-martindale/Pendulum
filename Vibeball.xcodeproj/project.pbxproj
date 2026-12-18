@@ -81,8 +81,8 @@
 				90DC82425FF4C198B3A0896A /* ArenaScene.swift */,
 				253B1F57EC637F8FAA56F9F7 /* GameConfiguration.swift */,
 				AF63493BB05643EC9465AF81 /* SurvivalLevel.swift */,
-				C8A5DD6630CE61E100168A85 /* Sound assets */,
 				2ECFD8C21CA374132376429C /* GameModel.swift */,
+				C8A5DD6630CE61E100168A85 /* Sound assets */,
 				42C6D7D53F82C2B5495B84AB /* Assets.xcassets */,
 				C8A5DD6930D09B9A00168A85 /* PrivacyInfo.xcprivacy */,
 			);
