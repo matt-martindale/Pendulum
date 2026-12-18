@@ -431,7 +431,7 @@ struct ContentView: View {
                         }
                     }
                 }
-                customizePhysicsButton(compact: true)
+                customizePhysicsButton
                     .opacity(model.phase == .ready || model.phase == .running ? 1 : 0)
                 if model.mode == .survival {
                     gravityIndicator
@@ -667,15 +667,15 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder private func customizePhysicsButton(compact: Bool) -> some View {
+    @ViewBuilder private var customizePhysicsButton: some View {
         if model.mode != .survival {
             Button { showPhysics = true } label: {
-                HStack(spacing: compact ? 6 : 10) {
+                HStack(spacing: 6) {
                     Image(systemName: "slider.horizontal.3")
                     Text("Customize")
                 }
             }
-            .buttonStyle(SelectionPillStyle(compact: compact))
+            .buttonStyle(SelectionPillStyle(compact: true))
             .disabled(!model.resourcesReady)
         }
     }
@@ -1004,9 +1004,9 @@ struct ContentView: View {
         .onDisappear { confettiExpanded = false }
     }
 
-    private func primaryButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+    private func primaryButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon)
+            Text(title)
                 .font(.headline)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(selectionColor.gradient, in: Capsule())
@@ -1018,7 +1018,7 @@ struct ContentView: View {
     @ViewBuilder private var gameActions: some View {
         if !showingGameResult {
             HStack(spacing: 10) {
-                primaryButton("Resume", icon: "play.fill", action: arena.resumeRun)
+                primaryButton("Resume", action: arena.resumeRun)
                 Button("Restart", action: arena.reset)
                     .buttonStyle(SelectionPillStyle())
                     .fixedSize(horizontal: true, vertical: false)
@@ -1026,10 +1026,10 @@ struct ContentView: View {
         } else if model.mode == .survival {
             let advance = survivalWon && hasNextLevel
             primaryButton(advance ? "Next Level" : (survivalWon ? "Play Again" : "Try Again"),
-                          icon: advance ? "forward.fill" : "arrow.counterclockwise", action: advanceSurvival)
+                          action: advanceSurvival)
         } else {
             HStack(spacing: 10) {
-                primaryButton("Play Again", icon: "arrow.counterclockwise", action: arena.reset)
+                primaryButton("Play Again", action: arena.reset)
                 if model.showingSurvivorLoss {
                     Button("Continue Watching", action: arena.continueWatching)
                         .buttonStyle(SelectionPillStyle())
@@ -1082,7 +1082,7 @@ struct ContentView: View {
             gameActions
             if model.mode != .survival {
                 Divider()
-                customizePhysicsButton(compact: true)
+                customizePhysicsButton
             }
         }
         .multilineTextAlignment(.center)
