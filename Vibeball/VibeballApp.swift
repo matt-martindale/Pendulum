@@ -1054,6 +1054,7 @@ struct ContentView: View {
 
     private var gameCard: some View {
         let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
+        let verticalPadding: CGFloat = 24
         return VStack(spacing: 14) {
             if showingGameResult {
                 resultHeader
@@ -1085,7 +1086,8 @@ struct ContentView: View {
             }
         }
         .multilineTextAlignment(.center)
-        .padding(.horizontal, 22).padding(.top, 24).padding(.bottom, 10)
+        .padding(.horizontal, 22).padding(.top, verticalPadding)
+        .padding(.bottom, model.mode == .survival && (!showingGameResult || survivalWon) ? verticalPadding : 10)
         .frame(maxWidth: 360)
         .background(.regularMaterial, in: shape)
         .contentShape(shape)
