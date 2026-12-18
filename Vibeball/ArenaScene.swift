@@ -8,6 +8,90 @@ import os
 
 typealias C = GameConfiguration
 
+#if !SURVIVAL_BENCHMARK
+private final class BallTrail {
+    private static let mask: SKTexture = {
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 24)).image { renderer in
+            let colors = [UIColor.white.cgColor, UIColor.clear.cgColor] as CFArray
+            let fade = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: nil)!
+            let center = CGPoint(x: 12, y: 12)
+            renderer.cgContext.drawRadialGradient(fade, startCenter: center, startRadius: 3,
+                endCenter: center, endRadius: 12, options: .drawsBeforeStartLocation)
+        }
+        return SKTexture(image: image)
+    }()
+
+    private weak var ball: SKSpriteNode?
+    private let color: UIColor
+    private var history: [(point: CGPoint, time: TimeInterval)] = []
+    private var dots: [SKSpriteNode] = []
+    private var visibleCount = 0
+
+    init(ball: SKSpriteNode, color: UIColor) {
+        self.ball = ball
+        self.color = color
+        history.reserveCapacity(24)
+    }
+
+    func reset() {
+        history.removeAll(keepingCapacity: true)
+        for dot in dots { dot.isHidden = true }
+        visibleCount = 0
+    }
+
+    func update(radius: CGFloat, time: TimeInterval, intensity: CGFloat) {
+        guard let ball else { return }
+        let lifetime = 0.17 * Double(intensity)
+        let origin = ball.position
+        // Keep one sample beyond the cutoff for interpolation at low frame rates.
+        while history.count >= 24 || (history.count > 1 && history[1].time < time - lifetime) {
+            history.removeFirst()
+        }
+
+        // Walk backward along the recorded path, spacing dots by distance, not frames.
+        let reach = radius * 7 * intensity
+        let spacing = radius * (0.5 + 0.5 * (1 - intensity))
+        var distance = radius * 0.7
+        var traveled: CGFloat = 0
+        var newer = (point: origin, time: time)
+        var used = 0
+        path: for older in history.reversed() {
+            let dx = older.point.x - newer.point.x, dy = older.point.y - newer.point.y
+            let length = hypot(dx, dy)
+            while distance <= traveled + length {
+                let t = (distance - traveled) / length
+                let age = time - (newer.time + (older.time - newer.time) * t)
+                let fade = 1 - max(distance / reach, CGFloat(age / lifetime))
+                guard fade > 0 else { break path }
+                if used == dots.count {
+                    let dot = SKSpriteNode(texture: Self.mask)
+                    dot.color = color
+                    dot.colorBlendFactor = 1
+                    dot.zPosition = -0.5
+                    ball.addChild(dot)
+                    dots.append(dot)
+                }
+                let dot = dots[used]
+                dot.isHidden = false
+                dot.position = CGPoint(x: newer.point.x + dx * t - origin.x, y: newer.point.y + dy * t - origin.y)
+                let diameter = radius * (1.1 + 1.2 * fade)
+                dot.size = CGSize(width: diameter, height: diameter)
+                dot.alpha = 0.37 * intensity * fade
+                used += 1
+                distance += spacing
+            }
+            traveled += length
+            newer = older
+        }
+        if used < visibleCount {
+            for i in used..<visibleCount { dots[i].isHidden = true }
+        }
+        visibleCount = used
+        history.append((origin, time))
+    }
+}
+#endif
+
 final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private weak var model: GameModel?
     private var config: GameConfiguration
@@ -53,6 +137,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     #endif
     private let launchDeadZone: CGFloat = 6
     private var balls: [Int: SKSpriteNode] = [:]
+    #if !SURVIVAL_BENCHMARK
+    private var trails: [Int: BallTrail] = [:]
+    #endif
     private var nextID = 0
     private var clock: Double = 0
     private let impactHoldDuration: TimeInterval = 0.25
@@ -165,6 +252,14 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         preparedBall = makeBall(texture: firstBallTexture)
     }
     override func didFinishUpdate() {
+        #if !SURVIVAL_BENCHMARK
+        if model?.phase == .running, !trails.isEmpty {
+            let intensity = max(0.25, 1 / (1 + CGFloat(balls.count - 1) / 31))
+            for trail in trails.values {
+                trail.update(radius: config.ballRadius, time: elapsed, intensity: intensity)
+            }
+        }
+        #endif
         // SpriteKit has now stepped the configured physics world at least once.
         guard !firstFrameComplete else { return }
         firstFrameComplete = true
@@ -427,6 +522,13 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         ball.physicsBody?.velocity = config.gravityEnabled ? velocity : constantSpeedVelocity(velocity)
         addChild(ball)
         balls[id] = ball
+        #if !SURVIVAL_BENCHMARK
+        if !UIAccessibility.isReduceMotionEnabled {
+            let color = model?.mode == .survival ? C.survivalBallColor(level: model?.survivalLevel ?? 1)
+                : C.survivorPalette[id % paletteCount]
+            trails[id] = BallTrail(ball: ball, color: color)
+        }
+        #endif
     }
     func updateCrusherSpeed(_ percent: Double) {
         crusher?.speed = 1.25 * CGFloat(percent / 100)
@@ -757,6 +859,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 blade.zRotation = -bladeAngle
             }
         }
+        #if !SURVIVAL_BENCHMARK
+        if reshape || resize || spinnerResized {
+            for trail in trails.values { trail.reset() }
+        }
+        #endif
         for ball in balls.values {
             let velocity = ball.physicsBody?.velocity ?? .zero
             if resize {
@@ -929,6 +1036,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         lastTime = nil
     }
     func reset() {
+        #if !SURVIVAL_BENCHMARK
+        trails.removeAll(keepingCapacity: true)
+        #endif
         clearLaunchGuide()
         for b in children where b.name?.hasPrefix("ball") == true { b.removeFromParent() }; balls.removeAll(); pending.removeAll(); nextID=0; elapsed=0; clock=0; lastTime=nil; firstCrush=nil; lastPublish=0; lastFeedback = -10; bladeAngle=0; blade.zRotation=0
         resetBounceTracking()
@@ -1453,6 +1563,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
         for id in ids {
             guard balls.count<config.maximumBalls, let n=balls.removeValue(forKey:id) else { continue }
+            #if !SURVIVAL_BENCHMARK
+            trails[id] = nil
+            #endif
             lowBounces[id] = nil
             landings[id] = nil
             crushCount += 1
