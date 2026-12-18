@@ -138,6 +138,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     #endif
     private let launchDeadZone: CGFloat = 6
     private var balls: [Int: SKSpriteNode] = [:]
+    private var warBoard: ColorWarsBoard?
+    private static let warTextures = Dictionary(uniqueKeysWithValues: WarTeam.allCases.map {
+        ($0, makeBallTexture(color: $0.color))
+    })
     private var infection = InfectionRun()
     private static let contagiousColor = UIColor(red: 0.26, green: 1, blue: 0.34, alpha: 1)
     private static let whiteTexture = makeBallTexture(color: .white)
@@ -217,6 +221,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let audio = DispatchGroup()
         preparation.enter()
         let textures: [SKTexture] = switch model?.mode {
+        case .colorWars: Array(Self.warTextures.values)
         case .infection: [Self.whiteTexture, Self.contagiousTexture, Self.neutralTexture]
         case .survival: [firstBallTexture]
         default: Self.ballTextures
@@ -248,7 +253,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         physicsWorld.gravity = CGVector(dx: 0, dy: config.effectiveGravity)
         physicsWorld.contactDelegate = self
         addChild(arenaLayer)
-        if let border, let crusher {
+        if let model, model.mode == .colorWars {
+            let board = ColorWarsBoard(bounds: square, settings: model.warSettings)
+            warBoard = board
+            arenaLayer.addChild(board.layer)
+        } else if let border, let crusher {
             arenaLayer.addChild(border.node)
             arenaLayer.addChild(crusher.node)
         }
@@ -529,6 +538,19 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         #endif
     }
     private func prepareBalls() {
+        if let model, model.mode == .colorWars {
+            // Alternate IDs so each pair starts at the same height on opposite sides.
+            let count = model.warSettings.ballsPerTeam
+            for row in 0..<count {
+                let y = square.minY + square.height * CGFloat(row + 1) / CGFloat(count + 1)
+                for team in WarTeam.allCases {
+                    let x = C.center.x + config.arenaRadius * 0.57 * team.startSide
+                    spawn(at: CGPoint(x: x, y: y))
+                    balls[nextID - 1]?.physicsBody?.isDynamic = false
+                }
+            }
+            return
+        }
         guard let model, model.mode == .infection else {
             preparedBall = makeBall(texture: firstBallTexture)
             return
@@ -605,7 +627,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let textures = Self.ballTextures
         let paletteCount = model?.mode == .lastBallStanding ? textures.count : C.palette.count
         let ball: SKSpriteNode
-        if model?.mode == .infection {
+        if model?.mode == .colorWars {
+            ball = makeBall(texture: Self.warTextures[WarTeam.team(forBall: id)]!)
+            ball.physicsBody?.contactTestBitMask = 0
+        } else if model?.mode == .infection {
             ball = makeBall(texture: Self.contagiousTexture)
             ball.physicsBody?.contactTestBitMask = PhysicsCategory.ball
         } else if id == 0 {
@@ -625,6 +650,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         #if !SURVIVAL_BENCHMARK
         if !UIAccessibility.isReduceMotionEnabled {
             let color: UIColor = switch model?.mode {
+            case .colorWars: WarTeam.team(forBall: id).color
             case .infection: Self.contagiousColor
             case .survival: C.survivalBallColor(level: model?.survivalLevel ?? 1)
             default: C.survivorPalette[id % paletteCount]
@@ -822,7 +848,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
     #else
     private var canPlaceBall: Bool {
-        active && resourcesReady && model?.mode != .lastBallStanding && model?.phase == .ready
+        active && resourcesReady && warBoard == nil && model?.mode != .lastBallStanding && model?.phase == .ready
     }
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard canPlaceBall, launchTouch == nil, let touch = touches.first else { return }
@@ -890,6 +916,44 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         #endif
         launchGuide.isHidden = true
     }
+    func startColorWars() {
+        guard active, resourcesReady, warBoard != nil, model?.phase == .ready else { return }
+        for (id, ball) in balls {
+            let angle = CGFloat.random(in: 0.28...0.88) * (Bool.random() ? 1 : -1)
+            let direction = -WarTeam.team(forBall: id).startSide
+            ball.physicsBody?.isDynamic = true
+            ball.physicsBody?.velocity = constantSpeedVelocity(CGVector(dx: direction * cos(angle), dy: sin(angle)))
+        }
+        beginRun()
+    }
+
+    private func updateColorWars(_ board: ColorWarsBoard) {
+        var shattered = 0
+        board.resolveHits { point, team in
+            shattered += 1
+            emitParticles(at: point, color: team.color, direction: .pi / 2, count: 8)
+        }
+        if shattered > 0 && soundEnabled { crushAudio.play(count: shattered) }
+        if model?.warScore != board.score { model?.warScore = board.score }
+        if board.score.winner != nil {
+            finishTimedRun(at: runTime())
+            return
+        }
+        // Keep glancing contacts from leaving balls in endless axis-aligned rallies.
+        for ball in balls.values {
+            guard let body = ball.physicsBody else { continue }
+            var velocity = body.velocity
+            let speed = config.zeroGravityLaunchSpeed
+            if abs(velocity.dx) < speed * 0.18 {
+                velocity.dx = (velocity.dx < 0 ? -1 : 1) * speed * CGFloat.random(in: 0.32...0.58)
+            }
+            if abs(velocity.dy) < speed * 0.12 {
+                velocity.dy = (velocity.dy < 0 ? -1 : 1) * speed * CGFloat.random(in: 0.22...0.46)
+            }
+            body.velocity = constantSpeedVelocity(velocity)
+        }
+    }
+
     func startLastBallStanding() {
         guard active, resourcesReady, let model, model.phase == .ready,
               model.mode == .lastBallStanding, model.survivorPick != nil else { return }
@@ -1171,6 +1235,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         particleLayer.removeAllChildren()
         model?.infectedCount = 0
         model?.contagiousCount = 0
+        if let warBoard {
+            warBoard.reset()
+            model?.warScore = WarScore()
+        }
         prepareBalls()
         model?.survivingColor = nil
         model?.showingSurvivorLoss = false
@@ -1419,6 +1487,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
     func didBegin(_ contact: SKPhysicsContact) {
         guard model?.phase == .running else { return }
+        if let warBoard {
+            warBoard.queueHit(contact)
+            return
+        }
         if model?.mode == .infection {
             spreadInfection(contact)
             return
@@ -1623,6 +1695,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     override func didSimulatePhysics() {
         defer { floorContacts.removeAll(keepingCapacity: true) }
         guard model?.phase == .running else { pending.removeAll(); return }
+        if let warBoard {
+            updateColorWars(warBoard)
+            return
+        }
         if let model, model.mode == .infection {
             updateInfection(model)
             if infection.finished { return }

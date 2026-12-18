@@ -11,8 +11,19 @@ Treat the ratings as rough comparisons. For example, 50 wins out of 100 gives a 
 Run these from the repository root on macOS with Xcode installed.
 
 ```sh
-swiftc -D SURVIVAL_BENCHMARK Vibeball/{GameConfiguration,GameModel,SurvivalLevel,ArenaScene}.swift Tools/InfectionCheck.swift -o /private/tmp/VibeInfectionCheck
+swiftc -D SURVIVAL_BENCHMARK Vibeball/{GameConfiguration,GameModel,ColorWars,SurvivalLevel,ArenaScene}.swift Tools/InfectionCheck.swift -o /private/tmp/VibeInfectionCheck
 /private/tmp/VibeInfectionCheck
 ```
 
 The rule checks cover immediate spread, independent expiration, permanent neutrality, and both outcomes. With Metal available, the runner also simulates ten default rounds and six custom rounds per arena at 60 Hz, including maximum density with six safehouses. Two directed launches per arena verify outward doorway clearance and solid back walls. It checks initial ball spacing, settings persistence, round completion, and reset. Win counts vary between runs.
+
+# Color Wars checks
+
+Run from the repository root on macOS with Xcode installed.
+
+```sh
+swiftc -D SURVIVAL_BENCHMARK Vibeball/{GameConfiguration,GameModel,ColorWars,SurvivalLevel,ArenaScene}.swift Tools/ColorWarsCheck.swift -o /private/tmp/VibeWarsCheck
+/private/tmp/VibeWarsCheck
+```
+
+The rule checks cover painting, repainting, breaking, target protection and scoring. With Metal available, a directed shot sequence verifies that a ball can cross through a broken brick and score. Nine simulated rounds cover default, minimum and maximum settings, starting sides, pause, resume, victory and reset.

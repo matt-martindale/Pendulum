@@ -196,6 +196,7 @@ final class GameModel: ObservableObject {
         case notes = "Soundwave"
         case lastBallStanding = "Last Ball Standing"
         case infection = "Infection"
+        case colorWars = "Color Wars"
 
         var supportsCustomization: Bool { self != .survival }
     }
@@ -226,6 +227,7 @@ final class GameModel: ObservableObject {
     static let noteBallLimit = 32
     static let noteRange = 1...64
     var arenaType: Arena {
+        if mode == .colorWars { return .square }
         if mode == .infection { return infectionArena }
         if mode == .notes { return noteArena }
         if mode == .survival { return currentLevel.arenaType }
@@ -236,7 +238,19 @@ final class GameModel: ObservableObject {
     @Published private(set) var completedSurvivalLevels = 0
     private var currentLevel: SurvivalLevel { survivalLevels[survivalLevel - 1] }
     var survivalTarget: TimeInterval { currentLevel.seconds }
+    @Published var warScore = WarScore()
+    @Published var warSettings = ColorWarsSettings.load() {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(warSettings), forKey: "colorWarsSettings") }
+    }
+
     var arenaConfiguration: GameConfiguration {
+        if mode == .colorWars {
+            var arena = GameConfiguration.defaults
+            arena.maximumBalls = 2 * warSettings.ballsPerTeam
+            arena.zeroGravityLaunchSpeed = 260
+            arena.ballRadius = 7
+            return arena
+        }
         if mode == .infection {
             var arena = GameConfiguration.defaults
             // Keep enough room between the flat sides for the largest starting layout.

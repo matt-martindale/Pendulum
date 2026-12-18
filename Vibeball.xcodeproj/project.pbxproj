@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		20146F51CA92D3D5E2053A43 /* pop.wav in Resources */ = {isa = PBXBuildFile; fileRef = 3EE762D60DECEA76B009B8A0 /* pop.wav */; };
 		2875CDE2830CAFB86E7AFD4E /* GameModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ECFD8C21CA374132376429C /* GameModel.swift */; };
+		EDC54839A69F4729940DD001 /* ColorWars.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDC54839A69F4729940DD002 /* ColorWars.swift */; };
 		4C905D97F0A66C87260219BC /* whoosh.wav in Resources */ = {isa = PBXBuildFile; fileRef = 87806E6F0F38189F5A054862 /* whoosh.wav */; };
 		518B502B29A71A042F207B2D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 42C6D7D53F82C2B5495B84AB /* Assets.xcassets */; };
 		6BFC58083A9258F63B2353C3 /* ArenaScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90DC82425FF4C198B3A0896A /* ArenaScene.swift */; };
@@ -23,6 +24,7 @@
 /* Begin PBXFileReference section */
 		253B1F57EC637F8FAA56F9F7 /* GameConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameConfiguration.swift; sourceTree = "<group>"; };
 		2ECFD8C21CA374132376429C /* GameModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameModel.swift; sourceTree = "<group>"; };
+		EDC54839A69F4729940DD002 /* ColorWars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorWars.swift; sourceTree = "<group>"; };
 		3EE762D60DECEA76B009B8A0 /* pop.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = pop.wav; sourceTree = "<group>"; };
 		42C6D7D53F82C2B5495B84AB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		770E3C21BD5AAF13C2D2A3D1 /* Vibeball.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Vibeball.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -82,6 +84,7 @@
 				253B1F57EC637F8FAA56F9F7 /* GameConfiguration.swift */,
 				AF63493BB05643EC9465AF81 /* SurvivalLevel.swift */,
 				2ECFD8C21CA374132376429C /* GameModel.swift */,
+				EDC54839A69F4729940DD002 /* ColorWars.swift */,
 				C8A5DD6630CE61E100168A85 /* Sound assets */,
 				42C6D7D53F82C2B5495B84AB /* Assets.xcassets */,
 				C8A5DD6930D09B9A00168A85 /* PrivacyInfo.xcprivacy */,
@@ -156,6 +159,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				2875CDE2830CAFB86E7AFD4E /* GameModel.swift in Sources */,
+				EDC54839A69F4729940DD001 /* ColorWars.swift in Sources */,
 				A935BB691B6A810037D9BFD1 /* VibeballApp.swift in Sources */,
 				6BFC58083A9258F63B2353C3 /* ArenaScene.swift in Sources */,
 				795624C4895C59FEC099D359 /* GameConfiguration.swift in Sources */,

@@ -84,7 +84,13 @@ private struct ArenaPreview: Shape {
                 path.addQuadCurve(to: CGPoint(x: box.midX + x, y: box.midY + y),
                                   control: CGPoint(x: box.midX, y: box.midY + y + side * C.spinnerFloorDepth))
             }
-            guard showsSpinner else { return path }
+            guard showsSpinner else {
+                if arena == .square {
+                    path.move(to: CGPoint(x: box.midX, y: box.minY))
+                    path.addLine(to: CGPoint(x: box.midX, y: box.maxY))
+                }
+                return path
+            }
             let r = side * 0.115
             for sign: CGFloat in [-1, 1] {
                 path.move(to: CGPoint(x: box.midX - sign * r, y: box.midY - 1.8 * r))
@@ -244,6 +250,8 @@ private struct GameStats: View {
 
     private var meter: (title: String, fraction: Double, tint: Color) {
         switch model.mode {
+        case .colorWars:
+            return ("Your targets cleared", Double(model.warScore[.pink]) / Double(WarScore.targetCount), WarTeam.pink.tint)
         case .infection:
             return ("Infected", Double(model.infectedCount) / Double(model.infectionSettings.total), .green)
         case .arenaFill:
@@ -262,6 +270,10 @@ private struct GameStats: View {
         VStack(spacing: 10) {
             HStack(alignment: .top, spacing: 8) {
                 switch model.mode {
+                case .colorWars:
+                    metric("Cyan", "\(model.warScore[.cyan])/\(WarScore.targetCount)").foregroundStyle(WarTeam.cyan.tint)
+                    metric("Time", GameModel.format(model.elapsed))
+                    metric("Pink · You", "\(model.warScore[.pink])/\(WarScore.targetCount)").foregroundStyle(WarTeam.pink.tint)
                 case .infection:
                     metric("Time", GameModel.format(model.elapsed))
                     metric("Infected", "\(model.infectedCount)")
@@ -398,6 +410,12 @@ struct ContentView: View {
                     }
                 RunTimer(clock: model.clock)
                 switch model.mode {
+                case .colorWars:
+                    Text("You’re Pink · Clear the pink targets on the left")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(WarTeam.pink.tint)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 12)
                 case .infection:
                     if model.phase == .ready {
                         Text("Infect all \(model.infectionSettings.total) balls").font(.headline)
@@ -454,7 +472,9 @@ struct ContentView: View {
                 }
                 customizePhysicsButton
                     .opacity(model.phase == .ready || model.phase == .running ? 1 : 0)
-                if model.mode == .survival {
+                if model.mode == .colorWars {
+                    ColorWarsScoreboard(score: model.warScore)
+                } else if model.mode == .survival {
                     gravityIndicator
                         .padding(.vertical, 8)
                 } else if model.mode == .infection {
@@ -509,7 +529,14 @@ struct ContentView: View {
             SettingsView(model: model)
         }
         .sheet(isPresented: $showPhysics) {
-            if model.mode == .infection {
+            if model.mode == .colorWars {
+                ColorWarsSettingsView(model: model) { settings in
+                    arena.reset()
+                    model.warSettings = settings
+                    rebuildArena()
+                    showPhysics = false
+                }
+            } else if model.mode == .infection {
                 InfectionSettingsView(model: model) { settings in
                     model.applyInfectionSettings(settings)
                     rebuildArena()
@@ -588,6 +615,7 @@ struct ContentView: View {
                     // Keep clear of the piston rod, pendulum tip and spinner hub.
                     let radius = model.arenaConfiguration.arenaRadius * scale
                     let offset: CGSize = switch model.arenaType {
+                    case .square where model.mode == .colorWars: CGSize(width: -0.55 * radius, height: -0.32 * radius)
                     case .piston: CGSize(width: -0.39 * radius, height: 0)
                     case .round: CGSize(width: 0, height: -0.2 * radius)
                     default: CGSize(width: 0, height: -0.32 * radius)
@@ -602,7 +630,14 @@ struct ContentView: View {
                 }
                 #endif
                 .overlay {
-                    if showingPlacementHint {
+                    if model.mode == .colorWars && model.phase == .ready {
+                        let side = model.arenaConfiguration.arenaRadius * 2 * scale
+                        Button(action: arena.startColorWars) {
+                            Color.clear.frame(width: side, height: side).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Start Color Wars")
+                    } else if showingPlacementHint {
                         Text(placementHint)
                             .font(.headline)
                             .foregroundStyle(.white)
@@ -645,11 +680,13 @@ struct ContentView: View {
         model.mode == .infection ? "Tap an open spot or drag to aim the green ball" : "Tap to place a ball, or drag to aim"
     }
     private var showingPlacementHint: Bool {
-        model.resourcesReady && model.showPlacementHint && model.phase == .ready && model.mode != .lastBallStanding
+        model.resourcesReady && model.showPlacementHint && model.phase == .ready && model.mode != .lastBallStanding && model.mode != .colorWars
     }
     private var gameHint: String {
         switch model.phase {
-        case .ready: return model.mode == .lastBallStanding ? "Pick the last ball standing" : placementHint
+        case .ready:
+            if model.mode == .colorWars { return "Tap the arena to start" }
+            return model.mode == .lastBallStanding ? "Pick the last ball standing" : placementHint
         case .running: return "Tap the arena to pause"
         case .paused: return "Game paused"
         case .finished: return model.mode == .arenaFill ? "Arena full" : "Round complete"
@@ -665,6 +702,7 @@ struct ContentView: View {
 
     @ViewBuilder private var progress: some View {
         switch model.mode {
+        case .colorWars: EmptyView()
         case .infection: ProgressView(value: Double(model.infectedCount) / Double(model.infectionSettings.total))
         case .notes: ProgressView(value: Double(model.litNotes) / Double(model.noteCount))
         case .survival: SurvivalProgress(clock: model.clock, target: model.survivalTarget)
@@ -764,7 +802,7 @@ struct ContentView: View {
     private var setupButton: some View {
         Button(action: openSetup) {
             HStack(spacing: 10) {
-                ArenaPreview(arena: model.arenaType, showsSpinner: model.mode != .infection).stroke(lineWidth: 1.3).frame(width: 22, height: 22)
+                ArenaPreview(arena: model.arenaType, showsSpinner: model.mode != .infection && model.mode != .colorWars).stroke(lineWidth: 1.3).frame(width: 22, height: 22)
                 Text(model.mode.rawValue)
                 Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 18)
                 Text(model.arenaType.rawValue)
@@ -881,6 +919,7 @@ struct ContentView: View {
                                 HStack(spacing: 14) {
                                     Group {
                                         switch mode {
+                                        case .colorWars: Image(systemName: "square.split.2x1.fill")
                                         case .infection: Image(systemName: "circle.hexagongrid.fill")
                                         case .notes: Image(systemName: "music.note")
                                         case .survival: Image(systemName: "timer")
@@ -904,7 +943,18 @@ struct ContentView: View {
                             .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
-                    if draftMode == .infection {
+                    if draftMode == .colorWars {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label("You’re Pink on the right", systemImage: "circle.fill")
+                                .font(.headline).foregroundStyle(WarTeam.pink.tint)
+                            Text("A hit paints a center brick. A matching hit breaks it. The other team can repaint it first.")
+                            Text("Break through and clear all \(WarScore.targetCount) pink targets on the left before Cyan clears the right. End targets never change color.")
+                            Text("\(model.warSettings.ballsPerTeam) per side · Center layers: \(model.warSettings.layers)")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        .padding(16)
+                        .background(WarTeam.pink.tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+                    } else if draftMode == .infection {
                         arenaPicker(options: GameModel.Arena.infectionArenas, selection: $draftInfectionArena)
                         VStack(alignment: .leading, spacing: 10) {
                             Label("Infect all \(model.infectionSettings.total) balls", systemImage: "circle.hexagongrid.fill")
@@ -1023,6 +1073,10 @@ struct ContentView: View {
 
     private var resultHeading: (title: String, icon: String, tint: Color) {
         switch model.mode {
+        case .colorWars:
+            return model.warScore.winner == .pink
+                ? ("You won!", "trophy.fill", WarTeam.pink.tint)
+                : ("Cyan wins", "flag.checkered", WarTeam.cyan.tint)
         case .infection:
             return model.infectedCount == model.infectionSettings.total
                 ? ("All balls infected!", "circle.hexagongrid.fill", .green)
@@ -1048,7 +1102,7 @@ struct ContentView: View {
 
     private var resultHeader: some View {
         let heading = resultHeading
-        let celebrate = model.mode == .notes || (model.mode == .infection && model.infectedCount == model.infectionSettings.total) || (model.mode == .lastBallStanding &&
+        let celebrate = (model.mode == .colorWars && model.warScore.winner == .pink) || model.mode == .notes || (model.mode == .infection && model.infectedCount == model.infectionSettings.total) || (model.mode == .lastBallStanding &&
             model.survivingColor != nil && model.survivingColor == model.survivorPick)
         return VStack(spacing: 6) {
             ZStack {
