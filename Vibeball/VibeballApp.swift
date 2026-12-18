@@ -265,6 +265,7 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showSettings = false
+    @State private var showPhysics = false
     @State private var showAchievements = false
     @AppStorage("seenAchievementCount") private var seenAchievementCount = 0
     @State private var showSetup = false
@@ -348,6 +349,8 @@ struct ContentView: View {
                         }
                     }
                 }
+                customizePhysicsButton
+                    .opacity(model.phase == .ready || model.phase == .running ? 1 : 0)
                 Text("\(model.balls) \(model.balls == 1 ? "BALL" : "BALLS")").font(.system(size:32,weight:.black,design:.rounded)).monospacedDigit()
                 progress
                     .tint(model.mode == .lastBallStanding ? model.survivorPick?.tint ?? .pink : .pink)
@@ -364,8 +367,15 @@ struct ContentView: View {
             if ready { hasLoadedArena = true }
         }
         .sheet(isPresented: $showSetup) { setupSheet }
-        .sheet(isPresented:$showSettings) {
-            SettingsView(model: model) { config, notes in
+        .sheet(isPresented: $showSettings) {
+            SettingsView(model: model)
+        }
+        .sheet(isPresented: $showPhysics) {
+            PhysicsView(model: model) { config, notes in
+                let changed = model.mode == .notes ? notes != model.noteSettings : config != model.configuration
+                if changed && (model.phase == .finished || model.showingSurvivorLoss) {
+                    arena.reset()
+                }
                 if model.mode == .notes {
                     let rebuild = notes.changesLayout(from: model.noteSettings)
                     model.noteSettings = notes
@@ -383,7 +393,7 @@ struct ContentView: View {
                         rebuildArena()
                     }
                 }
-                showSettings = false
+                showPhysics = false
             }
         }
         .sheet(isPresented: $showAchievements) {
@@ -504,7 +514,7 @@ struct ContentView: View {
         }
     }
     private var arenaActive: Bool {
-        scenePhase == .active && !showAchievements && !showSettings && !showSetup
+        scenePhase == .active && !showAchievements && !showSettings && !showPhysics && !showSetup
     }
     private func applySetup(mode: GameModel.Mode, arenaType: GameModel.Arena, level: Int) {
         guard model.phase == .ready else { return }
@@ -530,6 +540,33 @@ struct ContentView: View {
     private var choosingSurvivor: Bool {
         showColorPicker && model.resourcesReady && model.phase == .ready && model.mode == .lastBallStanding
     }
+    private struct SelectionPillStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .font(.subheadline.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .frame(minHeight: 44)
+                .background(.white.opacity(0.08), in: Capsule())
+                .contentShape(Capsule())
+                .opacity(configuration.isPressed ? 0.6 : 1)
+        }
+    }
+
+    @ViewBuilder private var customizePhysicsButton: some View {
+        if model.mode != .survival {
+            Button { showPhysics = true } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "slider.horizontal.3")
+                    Text("Customize Physics")
+                }
+            }
+            .buttonStyle(SelectionPillStyle())
+            .disabled(!model.resourcesReady)
+        }
+    }
+
     private var setupButton: some View {
         Button {
             draftNoteArena = model.noteArena
@@ -546,15 +583,8 @@ struct ContentView: View {
                 Text(model.arenaType.rawValue)
                 Image(systemName: "chevron.down").font(.caption.bold())
             }
-            .font(selectionFont)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
-            .frame(minHeight: 44)
-            .background(.white.opacity(0.08), in: Capsule())
-            .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SelectionPillStyle())
         .padding(.horizontal, 12)
         .accessibilityLabel("Game setup")
         .accessibilityValue("\(model.mode.rawValue), \(model.arenaType.rawValue)")
@@ -824,6 +854,7 @@ struct ContentView: View {
                 Text(GameModel.format(model.elapsed)).font(.title3.monospacedDigit())
                 Button("Play Again", action: arena.reset)
                     .buttonStyle(PopupButtonStyle(border: tint))
+                customizePhysicsButton
             }
             .multilineTextAlignment(.center)
             .padding(28).frame(maxWidth: 340)
@@ -849,6 +880,7 @@ struct ContentView: View {
                 }
                 Button("Play Again", action: arena.reset)
                     .buttonStyle(PopupButtonStyle(border: .pink))
+                customizePhysicsButton
                 Button("Continue Watching", action: arena.continueWatching)
                     .buttonStyle(PopupButtonStyle(border: .cyan))
             }
@@ -881,6 +913,7 @@ struct ContentView: View {
                 HStack(spacing:24) { stat("BALLS", "\(r.balls)"); stat("FIRST CRUSH",r.firstCrush.map(GameModel.format) ?? "—") }
                 Button("Play Again", action: arena.reset)
                     .buttonStyle(PopupButtonStyle(border: .pink))
+                customizePhysicsButton
             }.padding(28).frame(maxWidth:340).background(.regularMaterial,in:RoundedRectangle(cornerRadius:26)).padding(24)
         }
     }
@@ -889,6 +922,43 @@ struct ContentView: View {
 
 
 struct SettingsView: View {
+    @ObservedObject var model: GameModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Feedback") {
+                    Toggle("Sound", isOn: $model.sound)
+                    Toggle("Haptics", isOn: $model.haptics)
+                }
+                Section("About") {
+                    Link(destination: URL(string: "https://matt-martindale.github.io/VibeBall/privacy/")!) {
+                        LabeledContent("Privacy Policy") { Image(systemName: "arrow.up.right") }
+                    }
+                    Link(destination: URL(string: "https://matt-martindale.github.io/VibeBall/support/")!) {
+                        LabeledContent("Contact Support") { Image(systemName: "arrow.up.right") }
+                    }
+                    Text("Sound effects from ZapSplat (www.zapsplat.com)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+                       let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
+                        LabeledContent("Version", value: "\(version) (\(build))")
+                    }
+                }
+            }
+            .navigationTitle("Settings")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+private struct PhysicsView: View {
     @ObservedObject var model: GameModel
     @State private var draft: GameConfiguration
     @State private var notes: NoteSettings
@@ -906,10 +976,6 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Feedback") {
-                    Toggle("Sound", isOn: $model.sound)
-                    Toggle("Haptics", isOn: $model.haptics)
-                }
                 if model.mode == .notes {
                     Section("Soundwave") {
                         control("Note pads", Binding(get: { Double(notes.count) },
@@ -977,27 +1043,10 @@ struct SettingsView: View {
                         Button("Restore default physics", role: .destructive) { draft = model.safeConfiguration(.defaults) }
                     }
                 }
-                Section("About") {
-                    Link(destination: URL(string: "https://matt-martindale.github.io/VibeBall/privacy/")!) {
-                        LabeledContent("Privacy Policy") { Image(systemName: "arrow.up.right") }
-                    }
-                    Link(destination: URL(string: "https://matt-martindale.github.io/VibeBall/support/")!) {
-                        LabeledContent("Contact Support") { Image(systemName: "arrow.up.right") }
-                    }
-                    Text("Sound effects from ZapSplat (www.zapsplat.com)")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
-                       let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
-                        LabeledContent("Version", value: "\(version) (\(build))")
-                    }
-                }
             }
-            .navigationTitle("Settings")
+            .navigationTitle("Customize Physics")
             .toolbar {
-                if model.mode != .survival {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         if model.mode == .notes && model.hasRunInProgress && notes.changesLayout(from: model.noteSettings) {
