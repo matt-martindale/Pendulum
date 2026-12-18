@@ -912,6 +912,10 @@ struct ContentView: View {
                             Text("Launch one green ball into \(model.infectionSettings.uninfected) white balls. Each infected ball spreads on contact for \(model.infectionSettings.duration.formatted()) seconds, then turns dark green and stops spreading.")
                             Text("Dark green balls still count. If the last bright green ball fades while any white balls remain, you lose.")
                                 .foregroundStyle(.secondary)
+                            if model.infectionSettings.safehouses > 0 {
+                                Label("Safehouses: \(model.infectionSettings.safehouses)", systemImage: "shield.fill")
+                                    .foregroundStyle(.cyan)
+                            }
                         }
                         .padding(16)
                         .background(.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
@@ -1259,6 +1263,13 @@ private struct InfectionSettingsView: View {
                     Text("Infection")
                 } footer: {
                     Text("Your green ball brings the total to \(draft.total).")
+                }
+                Section {
+                    Stepper(value: $draft.safehouses, in: InfectionSettings.safehouseRange) {
+                        Label("Safehouses: \(draft.safehouses)", systemImage: "shield.fill")
+                    }
+                } footer: {
+                    Text("Teal walls shield healthy balls. Launch outside the safehouses and aim through the openings. Any ball can enter or leave.")
                 }
                 Section {
                     control("Ball size", $draft.radius, InfectionSettings.radiusRange, step: 1, unit: "pt")

@@ -111,6 +111,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private let arenaLayer = SKNode()
     private let arenaType: GameModel.Arena
     private let obstacles: [ArenaObstacle]
+    private let shelters: InfectionShelters
     private var obstaclePlacementMasks: [CGPath] = []
     private let blade = SKShapeNode()
     private let hubFace = SKNode()
@@ -204,6 +205,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         self.config = model.arenaConfiguration
         self.arenaType = model.arenaType
         self.obstacles = model.arenaObstacles
+        shelters = InfectionShelters(count: model.mode == .infection ? model.infectionSettings.safehouses : 0)
         super.init(size: C.sceneSize)
         scaleMode = .aspectFit
         backgroundColor = C.background
@@ -483,9 +485,17 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             let node = SKShapeNode(path: outline)
             node.position = CGPoint(x: C.center.x + obstacle.offset.x, y: C.center.y + obstacle.offset.y)
             node.zRotation = obstacle.rotationDegrees * .pi / 180
-            node.fillColor = C.background
-            node.strokeColor = C.outline
-            node.lineWidth = 1.5
+            if !shelters.centers.isEmpty {
+                node.name = "safehouseWall"
+                node.fillColor = .systemTeal
+                node.strokeColor = .systemCyan
+                node.lineWidth = 0.75
+                node.glowWidth = 1.5
+            } else {
+                node.fillColor = C.background
+                node.strokeColor = C.outline
+                node.lineWidth = 1.5
+            }
             body.isDynamic = false
             body.categoryBitMask = PhysicsCategory.wall
             body.restitution = 1
@@ -524,15 +534,20 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             return
         }
         infection = InfectionRun(settings: model.infectionSettings)
-        // A golden-angle spiral leaves the center open for the player's launch.
+        let offsets = shelters.centers.isEmpty ? [] : shelters.startingOffsets(for: infection.settings)
         let reach = arenaType == .hexagon ? config.hexagonApothem - config.ballRadius - 1
                                             : config.arenaRadius - 2 * config.ballRadius
         for id in 0..<infection.seed {
-            let angle = CGFloat(id) * .pi * (3 - sqrt(CGFloat(5)))
-            let radius = reach * sqrt(CGFloat(id + 6) / CGFloat(infection.seed + 5))
             let ball = makeBall(texture: Self.whiteTexture)
             ball.name = "ball\(id)"
-            ball.position = CGPoint(x: C.center.x + radius * cos(angle), y: C.center.y + radius * sin(angle))
+            if offsets.isEmpty {
+                // Preserve the original spiral in rounds without safehouses.
+                let angle = CGFloat(id) * .pi * (3 - sqrt(CGFloat(5)))
+                let radius = reach * sqrt(CGFloat(id + 6) / CGFloat(infection.seed + 5))
+                ball.position = CGPoint(x: C.center.x + radius * cos(angle), y: C.center.y + radius * sin(angle))
+            } else {
+                ball.position = CGPoint(x: C.center.x + offsets[id].x, y: C.center.y + offsets[id].y)
+            }
             ball.physicsBody?.isDynamic = false
             ball.physicsBody?.contactTestBitMask = PhysicsCategory.ball
             addChild(ball)
@@ -753,6 +768,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private func valid(_ p: CGPoint) -> Bool {
         if model?.mode == .infection {
             let dx = p.x - C.center.x, dy = p.y - C.center.y
+            guard shelters.outside(CGPoint(x: dx, y: dy), clearance: config.ballRadius) else { return false }
             if arenaType == .hexagon {
                 guard C.hexagonNormals.allSatisfy({ dx * $0.dx + dy * $0.dy < config.hexagonApothem - config.ballRadius }) else { return false }
             } else if hypot(dx, dy) >= config.arenaRadius - config.ballRadius { return false }

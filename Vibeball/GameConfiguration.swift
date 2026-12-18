@@ -188,3 +188,59 @@ enum PhysicsCategory {
     static let blade: UInt32 = 4
     static let paddle: UInt32 = 8
 }
+
+// All coordinates are relative to the arena center, like ArenaObstacle.offset.
+struct InfectionShelters {
+    static let outerRadius: CGFloat = 30
+    static let innerRadius: CGFloat = 26
+    let centers: [CGPoint]
+
+    init(count: Int) {
+        centers = (0..<count).map { index in
+            let angle = CGFloat.pi / 6 + 2 * .pi * CGFloat(index) / CGFloat(count)
+            return CGPoint(x: 96 * cos(angle), y: 96 * sin(angle))
+        }
+    }
+
+    var walls: [ArenaObstacle] {
+        centers.flatMap { center -> [ArenaObstacle] in
+            // Leave the side facing the arena wall open.
+            let direction = atan2(center.y, center.x)
+            func vertex(_ index: Int, _ radius: CGFloat) -> CGPoint {
+                let angle = direction + (CGFloat(index) + 0.5) * .pi / 3
+                return CGPoint(x: radius * cos(angle), y: radius * sin(angle))
+            }
+            return (0..<5).map { i in
+                let points = [vertex(i, Self.outerRadius), vertex(i + 1, Self.outerRadius),
+                              vertex(i + 1, Self.innerRadius), vertex(i, Self.innerRadius)]
+                return ArenaObstacle(shape: .polygon(vertices: points), offset: center)
+            }
+        }
+    }
+
+    func outside(_ point: CGPoint, clearance: CGFloat) -> Bool {
+        centers.allSatisfy { hypot(point.x - $0.x, point.y - $0.y) > Self.outerRadius + clearance }
+    }
+
+    func startingOffsets(for settings: InfectionSettings) -> [CGPoint] {
+        // Eight hexagonal rings fit both arenas. Reserve the origin for the launch.
+        // At maximum density even six shelters leave 144 outside slots plus six inside.
+        let pitch: CGFloat = 20.5
+        var available: [CGPoint] = []
+        for row in -8...8 {
+            for column in -8...8 where abs(column + row) <= 8 && (column != 0 || row != 0) {
+                let point = CGPoint(x: pitch * (CGFloat(column) + CGFloat(row) / 2),
+                                    y: pitch * CGFloat(row) * sqrt(3) / 2)
+                if outside(point, clearance: settings.radius + 0.5) { available.append(point) }
+            }
+        }
+        // Spread occupied slots over the board even for sparse rounds.
+        let sheltered = centers.prefix(settings.uninfected / 2)
+        let remaining = settings.uninfected - sheltered.count
+        var offsets = Array(sheltered)
+        for index in 0..<remaining {
+            offsets.append(available[(2 * index + 1) * available.count / (2 * remaining)])
+        }
+        return offsets
+    }
+}

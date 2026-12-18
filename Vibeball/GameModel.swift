@@ -32,29 +32,39 @@ struct NoteSettings: Equatable {
 struct InfectionSettings: Codable, Equatable {
     // Cap the spiral before neighboring balls start to overlap.
     static let countRange = 1...150
-    static let radiusRange: ClosedRange<CGFloat> = 3...10
-    static let speedRange: ClosedRange<Double> = 10...250
+    static let safehouseRange = 0...6
+    static let radiusRange: ClosedRange<CGFloat> = 3...6
+    static let speedRange: ClosedRange<Double> = 5...100
     static let durationRange: ClosedRange<Double> = 0.5...10
     static let neutralColor = UIColor(red: 0.17, green: 0.32, blue: 0.26, alpha: 1)
     var uninfected = 99
     var radius: CGFloat = 5
-    var speed = 25.0
-    var duration = 6.0
+    var speed = 20.0
+    var duration = 7.0
+    var safehouses = 0
     var total: Int { uninfected + 1 }
 
     var isCustom: Bool { self != InfectionSettings() }
 
     static func load(from defaults: UserDefaults) -> Self {
         guard let data = defaults.data(forKey: "infectionSettings"),
-              let saved = try? JSONDecoder().decode(Self.self, from: data),
-              countRange.contains(saved.uninfected), radiusRange.contains(saved.radius),
-              speedRange.contains(saved.speed),
+              var saved = try? JSONDecoder().decode(Self.self, from: data),
+              countRange.contains(saved.uninfected), saved.radius >= radiusRange.lowerBound,
+              safehouseRange.contains(saved.safehouses),
+              saved.speed >= speedRange.lowerBound,
               durationRange.contains(saved.duration) else { return Self() }
-        if !defaults.bool(forKey: "infectionSettings.v2"),
-           saved == Self(uninfected: 99, radius: 9, speed: 55, duration: 1.5) {
-            return Self()
-        }
+        saved.radius = min(saved.radius, radiusRange.upperBound)
+        saved.speed = min(saved.speed, speedRange.upperBound)
         return saved
+    }
+
+    func save(to defaults: UserDefaults) {
+        // Leave defaults implicit so future tuning takes effect automatically.
+        if isCustom {
+            defaults.set(try? JSONEncoder().encode(self), forKey: "infectionSettings")
+        } else {
+            defaults.removeObject(forKey: "infectionSettings")
+        }
     }
 }
 
@@ -240,7 +250,8 @@ final class GameModel: ObservableObject {
         return mode == .survival ? currentLevel.arena : configuration
     }
     var arenaObstacles: [ArenaObstacle] {
-        mode == .survival ? currentLevel.obstacles : []
+        if mode == .infection { return InfectionShelters(count: infectionSettings.safehouses).walls }
+        return mode == .survival ? currentLevel.obstacles : []
     }
     @Published var survivorPick: SurvivorColor?
     @Published var survivingColor: SurvivorColor?
@@ -251,8 +262,7 @@ final class GameModel: ObservableObject {
 
     func applyInfectionSettings(_ settings: InfectionSettings) {
         infectionSettings = settings
-        UserDefaults.standard.set(try? JSONEncoder().encode(settings), forKey: "infectionSettings")
-        UserDefaults.standard.set(true, forKey: "infectionSettings.v2")
+        settings.save(to: .standard)
         infectedCount = 0
         contagiousCount = 0
         balls = 0
