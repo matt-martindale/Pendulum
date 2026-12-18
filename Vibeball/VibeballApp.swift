@@ -440,7 +440,7 @@ struct ContentView: View {
                         }
                     }
                 }
-                customizePhysicsButton
+                customizePhysicsButton(compact: true)
                     .opacity(model.phase == .ready || model.phase == .running ? 1 : 0)
                 if model.mode == .survival {
                     gravityIndicator
@@ -677,28 +677,31 @@ struct ContentView: View {
         showColorPicker && model.resourcesReady && model.phase == .ready && model.mode == .lastBallStanding
     }
     private struct SelectionPillStyle: ButtonStyle {
+        var compact = false
+
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
-                .font(.subheadline.weight(.semibold))
+                .font((compact ? Font.footnote : .subheadline).weight(.semibold))
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, compact ? 12 : 16)
                 .padding(.vertical, 6)
-                .frame(minHeight: 44)
+                .frame(minHeight: compact ? 32 : 44)
                 .background(.white.opacity(0.08), in: Capsule())
+                .frame(minHeight: 44)
                 .contentShape(Capsule())
                 .opacity(configuration.isPressed ? 0.6 : 1)
         }
     }
 
-    @ViewBuilder private var customizePhysicsButton: some View {
+    @ViewBuilder private func customizePhysicsButton(compact: Bool = false) -> some View {
         if model.mode != .survival {
             Button { showPhysics = true } label: {
-                HStack(spacing: 10) {
+                HStack(spacing: compact ? 6 : 10) {
                     Image(systemName: "slider.horizontal.3")
                     Text("Customize Physics")
                 }
             }
-            .buttonStyle(SelectionPillStyle())
+            .buttonStyle(SelectionPillStyle(compact: compact))
             .disabled(!model.resourcesReady)
         }
     }
@@ -1013,7 +1016,7 @@ struct ContentView: View {
                 Text(GameModel.format(model.elapsed)).font(.title3.monospacedDigit())
                 Button("Play Again", action: arena.reset)
                     .buttonStyle(PopupButtonStyle(border: tint))
-                customizePhysicsButton
+                customizePhysicsButton()
             }
             .multilineTextAlignment(.center)
             .padding(28).frame(maxWidth: 340)
@@ -1039,7 +1042,7 @@ struct ContentView: View {
                 }
                 Button("Play Again", action: arena.reset)
                     .buttonStyle(PopupButtonStyle(border: .pink))
-                customizePhysicsButton
+                customizePhysicsButton()
                 Button("Continue Watching", action: arena.continueWatching)
                     .buttonStyle(PopupButtonStyle(border: .cyan))
             }
@@ -1099,7 +1102,7 @@ struct ContentView: View {
             }
             if model.mode != .survival {
                 Divider()
-                customizePhysicsButton
+                customizePhysicsButton()
                     .padding(.vertical, 8)
             }
         }
@@ -1131,7 +1134,7 @@ struct ContentView: View {
                 HStack(spacing:24) { stat("BALLS", "\(r.balls)"); stat("FIRST CRUSH",r.firstCrush.map(GameModel.format) ?? "—") }
                 Button("Play Again", action: arena.reset)
                     .buttonStyle(PopupButtonStyle(border: .pink))
-                customizePhysicsButton
+                customizePhysicsButton()
             }.padding(28).frame(maxWidth:340).background(.regularMaterial,in:RoundedRectangle(cornerRadius:26)).padding(24)
         }
     }
