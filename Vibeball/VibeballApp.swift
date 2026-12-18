@@ -372,7 +372,7 @@ struct ContentView: View {
         .onChange(of: arenaActive) { _, active in arena.setActive(active) }
         .onChange(of: model.completedSurvivalLevels) { previous, completed in
             // Saved progress advances only on the first win, never on replays.
-            if previous == 49 && completed == 50 { survivalReview = .awaitingContinue }
+            if previous < 50 && completed == 50 { survivalReview = .awaitingContinue }
         }
         .onChange(of: model.phase) { _, phase in
             if phase == .ready {
@@ -840,7 +840,7 @@ struct ContentView: View {
                     .font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Text(GameModel.format(model.elapsed))
                     .font(.title.monospacedDigit())
-                if won && !hasNextLevel && !SurvivalLevel.playtestEnabled {
+                if won && !hasNextLevel {
                     Text("All \(model.survivalLevels.count) levels complete").font(.subheadline).foregroundStyle(.secondary)
                 }
                 Button(won ? (hasNextLevel ? "Next Level" : "Play Again") : "Try Again") {

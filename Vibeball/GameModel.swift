@@ -241,9 +241,7 @@ final class GameModel: ObservableObject {
         if NoteSettings.speedRange.contains(speed) { notes.speedPercent = speed }
         let completed = d.integer(forKey: "completedSurvivalLevels")
         completedSurvivalLevels = min(max(0, completed), survivalLevels.count)
-        if !SurvivalLevel.playtestEnabled {
-            survivalLevel = min(completedSurvivalLevels + 1, survivalLevels.count)
-        }
+        survivalLevel = min(completedSurvivalLevels + 1, survivalLevels.count)
         restoreAchievements(from: d)
         noteSettings = notes
         loadRecords()
@@ -257,8 +255,8 @@ final class GameModel: ObservableObject {
         survivalLevel = level
     }
     func recordSurvivalWinIfEarned() {
-        guard !SurvivalLevel.playtestEnabled, mode == .survival, phase == .running,
-              elapsed >= survivalTarget, survivalLevel == completedSurvivalLevels + 1 else { return }
+        guard mode == .survival, phase == .running, elapsed >= survivalTarget,
+              survivalLevel > completedSurvivalLevels, canSelectSurvivalLevel(survivalLevel) else { return }
         completedSurvivalLevels = survivalLevel
         checkSurvivalAchievements()
         UserDefaults.standard.set(completedSurvivalLevels, forKey: "completedSurvivalLevels")

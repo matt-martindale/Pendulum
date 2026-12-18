@@ -3,7 +3,7 @@ import Foundation
 final class SurvivalLevel {
     // Set to false to test normal progression. Release builds always use progression.
     #if SURVIVAL_PLAYTEST
-    static let playtestEnabled = false
+    static let playtestEnabled = true
     #else
     static let playtestEnabled = false
     #endif
