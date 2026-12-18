@@ -112,8 +112,8 @@ final class GameModel: ObservableObject {
     enum Mode: String, CaseIterable {
         case arenaFill = "Sandbox"
         case survival = "Survival"
-        case lastBallStanding = "Last Ball Standing"
         case notes = "Soundwave"
+        case lastBallStanding = "Last Ball Standing"
     }
     enum Phase { case ready, running, paused, finished }
     var hasRunInProgress: Bool { phase == .running || phase == .paused }
