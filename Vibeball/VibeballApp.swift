@@ -268,7 +268,8 @@ struct ContentView: View {
     @AppStorage("completedGamesForReview") private var completedGamesForReview = 0
     @AppStorage("hasRequestedReview") private var hasRequestedReview = false
     @State private var countedCurrentGame = false
-    @State private var level50ReviewPending = false
+    private enum SurvivalReview { case idle, awaitingContinue, awaitingArena }
+    @State private var survivalReview: SurvivalReview = .idle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showSettings = false
     @State private var showPhysics = false
@@ -371,13 +372,13 @@ struct ContentView: View {
         .onChange(of: arenaActive) { _, active in arena.setActive(active) }
         .onChange(of: model.completedSurvivalLevels) { previous, completed in
             // Saved progress advances only on the first win, never on replays.
-            if previous == 49 && completed == 50 { level50ReviewPending = true }
+            if previous == 49 && completed == 50 { survivalReview = .awaitingContinue }
         }
         .onChange(of: model.phase) { _, phase in
             if phase == .ready {
                 countedCurrentGame = false
-                level50ReviewPending = false
             }
+            if phase == .running { survivalReview = .idle }
             // Continuing to watch after elimination can produce a second result.
             guard showingGameResult, !countedCurrentGame, completedGamesForReview < 3 else { return }
             countedCurrentGame = true
@@ -385,10 +386,14 @@ struct ContentView: View {
         }
         .task(id: shouldRequestReview) {
             guard shouldRequestReview else { return }
-            await Task.yield()
+            if survivalReview == .awaitingArena {
+                do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+            } else {
+                await Task.yield()
+            }
             guard !Task.isCancelled, shouldRequestReview else { return }
             if completedGamesForReview == 3 { hasRequestedReview = true }
-            level50ReviewPending = false
+            survivalReview = .idle
             requestReview()
         }
         .onChange(of: model.resourcesReady) { _, ready in
@@ -545,8 +550,15 @@ struct ContentView: View {
         model.phase == .finished || (model.phase == .paused && model.showingSurvivorLoss)
     }
     private var shouldRequestReview: Bool {
-        let thirdGame = completedGamesForReview == 3 && !hasRequestedReview
-        return (thirdGame || level50ReviewPending) && showingGameResult && arenaActive
+        guard arenaActive else { return false }
+        switch survivalReview {
+        case .awaitingContinue: return false
+        case .awaitingArena: return model.phase == .ready && model.resourcesReady
+        case .idle:
+            guard showingGameResult, completedGamesForReview == 3, !hasRequestedReview else { return false }
+            // Progress and the third game can update in the same render pass.
+            return !(model.mode == .survival && model.survivalLevel == 50 && model.elapsed >= model.survivalTarget)
+        }
     }
     private var arenaActive: Bool {
         scenePhase == .active && !showAchievements && !showSettings && !showPhysics && !showSetup
@@ -832,6 +844,7 @@ struct ContentView: View {
                     Text("All \(model.survivalLevels.count) levels complete").font(.subheadline).foregroundStyle(.secondary)
                 }
                 Button(won ? (hasNextLevel ? "Next Level" : "Play Again") : "Try Again") {
+                    if survivalReview == .awaitingContinue { survivalReview = .awaitingArena }
                     let previousArena = model.arenaType
                     let previousConfiguration = model.arenaConfiguration
                     let previousObstacles = model.arenaObstacles
