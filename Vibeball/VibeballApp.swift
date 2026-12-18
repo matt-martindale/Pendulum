@@ -983,6 +983,9 @@ struct SettingsView: View {
                     Link(destination: URL(string: "https://matt-martindale.github.io/VibeBall/support/")!) {
                         LabeledContent("Contact Support") { Image(systemName: "arrow.up.right") }
                     }
+                    Text("Sound effects from ZapSplat (www.zapsplat.com)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
                        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
                         LabeledContent("Version", value: "\(version) (\(build))")

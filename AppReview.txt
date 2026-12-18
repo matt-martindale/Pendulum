@@ -1,0 +1,39 @@
+Hello App Review,
+
+Thank you for reviewing VIBEBALL. Here is the requested information for Guideline 2.1.
+
+1. Physical device recording
+https://www.youtube.com/shorts/kcD2v-82mb4
+The recording was captured on an iPhone 16 running iOS 27.3 and shows the app launch, gameplay and settings.
+
+2. Purpose and audience
+VIBEBALL is a single-player physics game for casual players who enjoy short challenges and experimenting with motion and sound. Players can try different launch angles, see how balls interact with moving obstacles, and work toward timed or musical goals. They can play offline and keep their progress between sessions.
+
+3. How to play
+Open the app to start in Sandbox on a fresh install. Tap inside the arena to place a ball or drag and release to aim. Tap the arena during play to pause, then choose Resume or End Game.
+
+Between rounds, tap the mode and arena selector to open Game setup. Choose a mode and tap Done.
+• Sandbox — Choose an arena and experiment with launches. Use the gear to adjust physics settings.
+• Survival — Select Level 1 and launch a ball. Keep it alive for the displayed time to unlock the next level.
+• Last Ball Standing — Tap Select Color, then tap a color to start. Try to predict which ball will survive.
+• Soundwave — Launch a ball to light up musical pads. Each pad plays once per round. Light all pads to win.
+
+No account, credentials, sample files or network connection are required. There is no user-generated content or sharing between players.
+
+4. Services and tools
+Gameplay runs on the device using Apple frameworks including SwiftUI, SpriteKit and AVFoundation. Settings, progress, achievements and recent results are stored locally. No external servers, login providers, analytics, ads, payment processors or AI services are used for gameplay. Optional support and privacy links open pages hosted on GitHub Pages.
+
+5. Regional availability
+Features and content are the same in every region where the app is available.
+
+6. Regulated services and third-party material
+VIBEBALL is an entertainment game and provides no regulated services. The game includes sound effects from ZapSplat (https://www.zapsplat.com/). They are embedded in gameplay and are not offered as standalone downloads.
+We downloaded these effects using a free Basic account. The game credits ZapSplat in Settings under About.
+ZapSplat Standard License Agreement: https://www.zapsplat.com/license-type/standard-license/
+
+7. In-App Purchase
+There are no in-app purchases, subscriptions or paid unlocks. Players unlock Survival levels through gameplay.
+
+Could you clarify whether the rejection under Guideline 2.1 was solely due to missing review information or whether you encountered a specific issue while testing VIBEBALL? If you encountered an issue, please share the device model, OS version and steps to reproduce it so we can investigate.
+
+Thank you for your time and guidance.
