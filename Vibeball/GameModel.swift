@@ -56,6 +56,7 @@ struct GameResult: Codable, Identifiable {
 struct NoteSettings: Equatable {
     static let sizeRange: ClosedRange<Double> = 50...150
     static let speedRange: ClosedRange<Double> = 25...200
+    var laser = LaserSettings()
     var count = 16
     var sizePercent = 100.0
     var speedPercent = 100.0
@@ -214,7 +215,7 @@ enum Achievement: String, CaseIterable {
         case .colorChampion: return ("Color Champion", "Win a game of Color Wars.")
         case .shockwave: return ("Chain Reaction", "Clear every target in Shockwave using the default settings.")
         case .outbreak: return ("Outbreak", "Infect every ball in Infection using the default settings.")
-        case .unstoppable: return ("Unstoppable", "Beat all 50 Survival levels.")
+        case .unstoppable: return ("Unstoppable", "Beat 50 Survival levels.")
         }
     }
 }
@@ -278,8 +279,9 @@ final class GameModel: ObservableObject {
 
     enum Arena: String, CaseIterable {
         static let infectionArenas: [Arena] = [.hexagon, .circle]
-        static let noteArenas: [Arena] = [.octagon, .circle, .square]
+        static let noteArenas: [Arena] = [.octagon, .circle, .square, .laser]
         case hexagon = "Hexagon"
+        case laser = "Laser"
         case vortex = "Vortex"
         case circle = "Circle"
         case square = "Square"
@@ -316,6 +318,7 @@ final class GameModel: ObservableObject {
     @Published var noteSettings = NoteSettings() {
         didSet {
             let d = UserDefaults.standard
+            d.set(try? JSONEncoder().encode(noteSettings.laser), forKey: "noteLaser")
             d.set(noteSettings.count, forKey: "noteCount")
             d.set(noteSettings.sizePercent, forKey: "noteCrusherSize")
             d.set(noteSettings.speedPercent, forKey: "noteCrusherSpeed")
@@ -376,7 +379,11 @@ final class GameModel: ObservableObject {
             arena.maximumBalls = infectionSettings.total
             return arena
         }
-        if mode == .notes { return .defaults }
+        if mode == .notes {
+            var arena = GameConfiguration.defaults
+            if noteArena == .laser { arena.laser = noteSettings.laser }
+            return arena
+        }
         return mode == .survival ? currentLevel.arena : configuration
     }
     var arenaObstacles: [ArenaObstacle] {
@@ -412,6 +419,7 @@ final class GameModel: ObservableObject {
     @Published var sound: Bool { didSet { UserDefaults.standard.set(sound, forKey: "sound") } }
     @Published var haptics: Bool { didSet { UserDefaults.standard.set(haptics, forKey: "haptics") } }
     private static func configurationKey(for arena: Arena) -> String {
+        if arena == .laser { return "gameConfiguration.laser" }
         if arena == .vortex { return "gameConfiguration.spinner" }
         return arena == .round ? "gameConfiguration" : "gameConfiguration.squarePiston"
     }
@@ -474,6 +482,9 @@ final class GameModel: ObservableObject {
             noteArena = saved
         }
         var notes = NoteSettings()
+        if let data = d.data(forKey: "noteLaser"), let laser = try? JSONDecoder().decode(LaserSettings.self, from: data) {
+            notes.laser = laser
+        }
         let count = d.integer(forKey: "noteCount")
         let size = d.double(forKey: "noteCrusherSize")
         let speed = d.double(forKey: "noteCrusherSpeed")
@@ -504,6 +515,7 @@ final class GameModel: ObservableObject {
     }
     private var recordSuffix: String {
         let configurationSuffix = configuration.recordKey == GameConfiguration.originalRecordKey ? "" : "." + configuration.recordKey
+        if manualArena == .laser { return ".laser" + configurationSuffix }
         if manualArena == .vortex { return ".spinner" + configurationSuffix }
         return manualArena == .piston ? ".squarePiston" + configurationSuffix : configurationSuffix
     }

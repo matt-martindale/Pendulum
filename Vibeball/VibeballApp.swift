@@ -73,6 +73,11 @@ private struct ArenaPreview: Shape {
         let box = CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side)
         var path = Path()
         switch arena {
+        case .laser:
+            path.addEllipse(in: box)
+            path.addEllipse(in: box.insetBy(dx: side * 0.39, dy: side * 0.39))
+            path.move(to: CGPoint(x: box.midX + side * 0.08, y: box.midY - side * 0.08))
+            path.addLine(to: CGPoint(x: box.midX + side * 0.35, y: box.midY - side * 0.35))
         case .hexagon: return Path(C.hexagonPath(in: box))
         case .circle, .square, .octagon, .vortex:
             path.addLines(arena.noteVertices(in: box))
@@ -288,7 +293,7 @@ private struct GameStats: View {
                     metric("Time", GameModel.format(model.elapsed))
                     metric("Balls", "\(model.balls)")
                     if let result = model.result {
-                        metric("First crush", result.firstCrush.map(GameModel.format) ?? "—")
+                        metric(model.arenaType == .laser ? "First pop" : "First crush", result.firstCrush.map(GameModel.format) ?? "—")
                     } else {
                         metric("Limit", "\(model.configuration.maximumBalls)")
                     }
@@ -514,7 +519,7 @@ struct ContentView: View {
         .onChange(of: arenaActive) { _, active in arena.setActive(active) }
         .onChange(of: model.completedSurvivalLevels) { previous, completed in
             // Saved progress advances only on the first win, never on replays.
-            if previous < 50 && completed == 50 { survivalReview = .awaitingContinue }
+            if previous < model.survivalLevels.count && completed == model.survivalLevels.count { survivalReview = .awaitingContinue }
         }
         .onChange(of: model.phase) { _, phase in
             if phase == .ready {
@@ -578,6 +583,8 @@ struct ContentView: View {
                         if rebuild {
                             if model.hasRunInProgress { arena.reset() }
                             rebuildArena()
+                        } else if model.arenaType == .laser {
+                            arena.updatePhysics(model.arenaConfiguration)
                         } else {
                             arena.updateCrusherSpeed(notes.speedPercent)
                         }
@@ -670,7 +677,7 @@ struct ContentView: View {
                         let diameter = 2 * model.arenaConfiguration.arenaRadius * scale
                         let bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
                         let shape: AnyShape = switch model.arenaType {
-                        case .round, .circle, .vortex: AnyShape(Circle())
+                        case .round, .circle, .vortex, .laser: AnyShape(Circle())
                         case .square: AnyShape(Rectangle())
                         case .hexagon: AnyShape(Path(C.hexagonPath(in: bounds)))
                         case .octagon: AnyShape(Path { path in
@@ -741,7 +748,7 @@ struct ContentView: View {
         case .idle:
             guard showingGameResult, completedGamesForReview == 3, !hasRequestedReview else { return false }
             // Progress and the third game can update in the same render pass.
-            return !(model.mode == .survival && model.survivalLevel == 50 && model.elapsed >= model.survivalTarget)
+            return !(model.mode == .survival && model.survivalLevel == model.survivalLevels.count && model.elapsed >= model.survivalTarget)
         }
     }
     private var arenaActive: Bool {
@@ -749,8 +756,8 @@ struct ContentView: View {
     }
     private func applySetup(mode: GameModel.Mode, arenaType: GameModel.Arena, level: Int) {
         guard model.phase == .ready, GameCatalog.current.modes.contains(mode) else { return }
-        let changingChainMode = mode != model.mode && (model.mode == .shockwave || mode == .shockwave)
-        if mode != model.mode { showColorPicker = true }
+        let changingMode = mode != model.mode
+        if changingMode { showColorPicker = true }
         let previousConfiguration = model.arenaConfiguration
         let previousObstacles = model.arenaObstacles
         let previousArena = model.arenaType
@@ -761,7 +768,7 @@ struct ContentView: View {
         model.selectSurvivalLevel(level)
         UserDefaults.standard.set(mode.rawValue, forKey: "gameMode")
         UserDefaults.standard.set(model.manualArena.rawValue, forKey: "arenaType")
-        if changingChainMode || previousArena != model.arenaType || model.arenaConfiguration != previousConfiguration || model.arenaObstacles != previousObstacles {
+        if changingMode || previousArena != model.arenaType || model.arenaConfiguration != previousConfiguration || model.arenaObstacles != previousObstacles {
             rebuildArena()
         }
     }
@@ -900,7 +907,8 @@ struct ContentView: View {
                 Button { selection.wrappedValue = option } label: {
                     VStack(spacing: 12) {
                         ArenaPreview(arena: option, showsSpinner: draftMode != .infection).stroke(lineWidth: 1.5)
-                            .frame(width: 64, height: 64)
+                            .aspectRatio(1, contentMode: .fit)
+                            .frame(maxWidth: 64, maxHeight: 64)
                         Text(option.rawValue).lineLimit(1).minimumScaleFactor(0.75)
                     }
                     .padding(.vertical, 16)
@@ -1004,11 +1012,13 @@ struct ContentView: View {
                     } else {
                         let music = draftMode == .notes
                         let selection = music ? $draftNoteArena : $draftArena
-                        let options = music ? GameModel.Arena.noteArenas : [.round, .piston, .vortex]
+                        let options = music ? GameModel.Arena.noteArenas : [.round, .piston, .vortex, .laser]
                         arenaPicker(options: options, selection: selection)
                         if music {
                             modeDescription("Play every note", icon: "music.note", color: selectionColor,
-                                            detail: "Each crush splits a ball in two, helping you hit more notes.")
+                                            detail: draftNoteArena == .laser
+                                                ? "Each laser hit splits a ball in two, helping you hit more notes."
+                                                : "Each crush splits a ball in two, helping you hit more notes.")
                         }
                     }
                 }.font(selectionFont)
@@ -1112,7 +1122,7 @@ struct ContentView: View {
         case .survival:
             return survivalWon
                 ? ("You beat Level \(model.survivalLevel)!", "trophy.fill", .yellow)
-                : ("Your ball was squished", "hourglass", .pink)
+                : (model.arenaType == .laser ? "The laser popped your ball" : "Your ball was squished", "hourglass", .pink)
         case .notes:
             return ("All notes lit!", "music.note", .cyan)
         case .lastBallStanding:
@@ -1158,7 +1168,7 @@ struct ContentView: View {
                 Text("All \(model.survivalLevels.count) levels complete")
                     .font(.headline).foregroundStyle(.yellow)
             } else if model.mode == .lastBallStanding, model.showingSurvivorLoss, let pick = model.survivorPick {
-                Label("\(pick.title) was squished", systemImage: "circle.fill")
+                Label(model.arenaType == .laser ? "\(pick.title) was popped" : "\(pick.title) was squished", systemImage: "circle.fill")
                     .foregroundStyle(pick.tint)
             }
         }
@@ -1459,9 +1469,13 @@ private struct PhysicsView: View {
                         control("Note pads", Binding(get: { Double(notes.count) },
                             set: { notes.count = Int($0.rounded()) }), 1...Double(GameModel.noteRange.upperBound), step: 1, unit: "")
                     }
-                    Section("Vortex obstacle") {
-                        control("Size", $notes.sizePercent, NoteSettings.sizeRange, step: 5, unit: "%")
-                        control("Rotation speed", $notes.speedPercent, NoteSettings.speedRange, step: 5, unit: "%")
+                    if model.arenaType == .laser {
+                        Section("Laser") { laserControls($notes.laser) }
+                    } else {
+                        Section("Vortex obstacle") {
+                            control("Size", $notes.sizePercent, NoteSettings.sizeRange, step: 5, unit: "%")
+                            control("Rotation speed", $notes.speedPercent, NoteSettings.speedRange, step: 5, unit: "%")
+                        }
                     }
                     Section {
                         Button("Restore Soundwave defaults") { notes = NoteSettings() }
@@ -1482,6 +1496,7 @@ private struct PhysicsView: View {
                     Section(model.arenaType.rawValue) {
                         switch model.arenaType {
                         case .octagon, .circle, .square, .hexagon: EmptyView()
+                        case .laser: laserControls($draft.laser)
                         case .vortex:
                             control("Size", $draft.spinnerSize, NoteSettings.sizeRange, step: 5, unit: "%")
                             control("Rotation speed", $draft.spinnerSpeed, NoteSettings.speedRange, step: 5, unit: "%")
@@ -1542,6 +1557,14 @@ private struct PhysicsView: View {
                 Text("Changing the pad count or obstacle size clears the balls, lit pads, and timer.")
             }
         }
+    }
+
+    @ViewBuilder private func laserControls(_ laser: Binding<LaserSettings>) -> some View {
+        control("Rotation speed", laser.degreesPerSecond, 15...240, step: 5, unit: "°/s")
+        control("Burst duration", laser.burst, 0.1...2, step: 0.05, unit: "s")
+        control("Time between bursts", laser.interval, 0.5...5, step: 0.1, unit: "s")
+        Text("The dotted line warns you before the beam fires. Only the solid beam pops balls.")
+            .font(.footnote).foregroundStyle(.secondary)
     }
 
     private func degrees(_ value: Binding<CGFloat>) -> Binding<Double> {

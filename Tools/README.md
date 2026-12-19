@@ -49,3 +49,14 @@ To check all eight combinations of modes, saved selections and trophy visibility
 swiftc -D SURVIVAL_BENCHMARK Vibeball/{GameConfiguration,GameModel,ColorWars,SurvivalLevel,ArenaScene}.swift Tools/CatalogCheck.swift -o /private/tmp/VibeCatalogCheck
 /private/tmp/VibeCatalogCheck
 ```
+
+# Laser checks
+
+Run from the repository root on macOS with Xcode and Metal.
+
+```sh
+swiftc -D SURVIVAL_BENCHMARK Vibeball/{GameConfiguration,GameModel,ColorWars,SurvivalLevel,ArenaScene}.swift Tools/LaserCheck.swift -o /private/tmp/VibeLaserCheck
+/private/tmp/VibeLaserCheck
+```
+
+The runner checks settings persistence, forward and rear clearance, burst timing, and 40 launches in each fixed Laser level. It also tests Sandbox splitting, Soundwave completion, Last Ball Standing elimination, pause and reset.

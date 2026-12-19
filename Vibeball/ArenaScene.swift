@@ -95,6 +95,7 @@ private final class BallTrail {
 final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private weak var model: GameModel?
     private var config: GameConfiguration
+    private var laser: RotatingLaser?
     private var crusher: SpinningCrusher?
     private struct LandingStreak {
         let anchorX: CGFloat
@@ -225,6 +226,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         self.model = model
         self.config = model.arenaConfiguration
         self.arenaType = model.arenaType
+        if model.arenaType == .laser { laser = RotatingLaser(radius: model.arenaConfiguration.arenaRadius) }
         self.obstacles = model.arenaObstacles
         shelters = InfectionShelters(count: model.mode == .infection ? model.infectionSettings.safehouses : 0)
         super.init(size: C.sceneSize)
@@ -256,6 +258,12 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             brickTapAudio.prepare(in: audio)
             brickAudio.prepare(in: audio)
             targetAudio.prepare(in: audio)
+        } else if let laser {
+            laser.prepare(in: audio)
+            crushAudio.prepare(in: audio)
+            if let model, model.mode == .notes {
+                border = NoteBorder(arena: arenaType, box: square, count: model.noteCount, group: audio)
+            }
         } else if let model, model.mode == .notes {
             crusher = SpinningCrusher(center: C.center, scale: CGFloat(model.noteSettings.sizePercent / 100), baseGlow: 5)
             updateCrusherSpeed(model.noteSettings.speedPercent)
@@ -285,6 +293,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 audioReady = brickTapAudio.isPrepared || brickAudio.isPrepared || targetAudio.isPrepared
                 return
             }
+            if laser != nil {
+                audioReady = true
+                return
+            }
             let effectsReady = border?.ready ?? (arenaType == .vortex ? humAudio.isPrepared : (hammerAudio.isPrepared && whooshAudio.isPrepared))
             audioReady = crushAudio.isPrepared && effectsReady
             if audioReady { updateHum() }
@@ -299,11 +311,15 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             let board = ColorWarsBoard(bounds: square, settings: model.warSettings)
             warBoard = board
             arenaLayer.addChild(board.layer)
-        } else if let border, let crusher {
+        } else if let border {
             arenaLayer.addChild(border.node)
-            arenaLayer.addChild(crusher.node)
+            if let crusher { arenaLayer.addChild(crusher.node) }
+        } else if arenaType == .piston {
+            setupPistonArena()
+        } else {
+            setupArena()
         }
-        else if arenaType == .piston { setupPistonArena() } else { setupArena() }
+        if let laser { arenaLayer.addChild(laser.node) }
         setupObstacles()
         particleLayer.zPosition = 5
         addChild(particleLayer)
@@ -439,7 +455,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         ring.physicsBody = SKPhysicsBody(edgeLoopFrom: outline)
         ring.physicsBody?.categoryBitMask = PhysicsCategory.wall; ring.physicsBody?.restitution = 1; ring.physicsBody?.friction = 0
         arenaLayer.addChild(ring)
-        if model?.mode == .infection || model?.mode == .shockwave { return }
+        if laser != nil || model?.mode == .infection || model?.mode == .shockwave { return }
         if arenaType == .vortex, let crusher {
             setupSpinnerFloor()
             arenaLayer.addChild(crusher.node)
@@ -730,12 +746,12 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         crusher?.speed = 1.25 * CGFloat(percent / 100)
     }
 
-    private func splitCrusherBall(at point: CGPoint, limit: Int) {
-        guard let crusher else { return }
-        let inner = max(112, crusher.outerRadius + config.ballRadius + 5)
+    private func splitRadialBall(at point: CGPoint, limit: Int) {
+        let inner = max(112, (crusher?.outerRadius ?? RotatingLaser.hubRadius) + config.ballRadius + 5)
         let outer = max(148, inner + 2 * config.ballRadius + 4)
         // Two rings outside the arms leave room to eject even during simultaneous crushes.
-        let axis = atan2(point.y - C.center.y, point.x - C.center.x)
+        // Eject perpendicular to the beam so a split cannot immediately feed it again.
+        let axis = laser.map { $0.angle + .pi / 2 } ?? atan2(point.y - C.center.y, point.x - C.center.x)
         for direction in [axis, axis + .pi] where balls.count < limit {
             for slot in 0..<80 {
                 var angle = direction + CGFloat(slot % 40) * .pi / 20
@@ -744,6 +760,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                     // Mirror blocked launch positions to keep both replacements inside the arena.
                     angle = -angle
                 }
+                if let laser, cos(angle - laser.angle) > 0.85 { continue }
                 let origin = CGPoint(x: C.center.x + distance * cos(angle),
                                      y: C.center.y + distance * sin(angle))
                 // Dense fills can occupy both rings. Let SpriteKit separate the last candidate.
@@ -872,6 +889,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             return balls.values.allSatisfy { hypot(p.x - $0.position.x, p.y - $0.position.y) > 2 * config.ballRadius }
         }
         guard !obstaclePlacementMasks.contains(where: { $0.contains(p) }) else { return false }
+        if laser != nil {
+            let distance = hypot(p.x - C.center.x, p.y - C.center.y)
+            return distance > RotatingLaser.hubRadius + config.ballRadius &&
+                distance < config.arenaRadius - config.ballRadius - 1
+        }
         if let crusher {
             let inset = config.ballRadius + 1
             if arenaType == .vortex && p.y < config.spinnerFloorY(at: p.x) + inset { return false }
@@ -897,6 +919,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
     #if SURVIVAL_BENCHMARK
     func prepareTrial() {
+        if let model, model.mode == .notes, laser != nil {
+            border = NoteBorder(arena: arenaType, box: square, count: model.noteCount, group: DispatchGroup())
+        }
         if arenaType == .vortex {
             crusher = SpinningCrusher(center: C.center, scale: CGFloat(config.spinnerSize / 100))
             updateCrusherSpeed(config.spinnerSpeed)
@@ -1064,9 +1089,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             }
         }
         for slot in slots {
-            if let crusher {
+            if crusher != nil || laser != nil {
                 let angle = CGFloat(slot) * 2 * .pi / CGFloat(colors.count)
-                let distance = (crusher.outerRadius + config.arenaRadius) / 2
+                let distance = ((crusher?.outerRadius ?? RotatingLaser.hubRadius) + config.arenaRadius) / 2
                 let origin = CGPoint(x: C.center.x + distance * cos(angle), y: C.center.y + distance * sin(angle))
                 let spread = CGFloat.pi * 5 / 12  // Up to 75° either side of straight outward.
                 let launch = angle + CGFloat.random(in: -spread...spread)
@@ -1115,6 +1140,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
         let pistonProgress = (raisedFace - pistonHead.position.y) / pistonTravel
         config = next
+        if old.laser.burst != next.laser.burst || old.laser.interval != next.laser.interval {
+            laser?.reset(keepAngle: true)
+        }
         let spinnerResized = arenaType == .vortex && old.spinnerSize != next.spinnerSize
         if spinnerResized, let previous = crusher {
             let replacement = SpinningCrusher(center: C.center, scale: CGFloat(next.spinnerSize / 100))
@@ -1183,6 +1211,13 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
 
     private func adjustedPosition(_ point: CGPoint) -> CGPoint {
+        if laser != nil {
+            let dx = point.x - C.center.x, dy = point.y - C.center.y
+            let angle = atan2(dy, dx)
+            let distance = min(config.arenaRadius - config.ballRadius - 1,
+                               max(RotatingLaser.hubRadius + config.ballRadius + 1, hypot(dx, dy)))
+            return CGPoint(x: C.center.x + distance * cos(angle), y: C.center.y + distance * sin(angle))
+        }
         if let crusher {
             let angle = atan2(point.y - C.center.y, point.x - C.center.x)
             let distance = hypot(point.x - C.center.x, point.y - C.center.y)
@@ -1299,6 +1334,8 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private func updatePlayback() {
         updateHum()
         let shouldRun = active && model?.phase == .running
+        if !shouldRun { laser?.silence() }
+        else if activeRunStart == nil, soundEnabled { laser?.resumeSound(settings: config.laser) }
         if shouldRun != (activeRunStart != nil) {
             let now = CACurrentMediaTime()
             if shouldRun { activeRunStart = now; prepareHaptics() }
@@ -1319,6 +1356,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         clearLaunchGuide()
         for b in children where b.name?.hasPrefix("ball") == true { b.removeFromParent() }; balls.removeAll(); pending.removeAll(); nextID=0; elapsed=0; clock=0; lastTime=nil; firstCrush=nil; lastPublish=0; lastFeedback = -10; bladeAngle=0; blade.zRotation=0
         resetBounceTracking()
+        laser?.reset()
         border?.reset()
         crusher?.rotate()
         stopHum()
@@ -1490,7 +1528,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let running = model?.phase == .running
         let old = bladeAngle
         guard running || model?.phase == .ready else { return }
-        if let crusher {
+        if let laser {
+            laser.advance(dt, settings: config.laser, running: running, sound: soundEnabled)
+            if laser.checksHits { beforePhysics = balls.mapValues { $0.position } }
+        } else if let crusher {
             // Limit tip travel to about two points per collision check.
             let steps = max(1, Int(ceil(CGFloat(dt) * crusher.speed * crusher.outerRadius / 2)))
             for _ in 0..<steps {
@@ -1839,6 +1880,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let targetSpeedSquared = config.zeroGravityLaunchSpeed * config.zeroGravityLaunchSpeed
         for (id, ball) in balls where !pending.contains(id) {
             guard let body = ball.physicsBody else { continue }
+            if let laser, laser.checksHits, let start = beforePhysics[id],
+               laser.hits(from: start, to: ball.position, radius: config.ballRadius) {
+                pending.insert(id)
+                continue
+            }
             if let crusher, let start = beforePhysics[id] {
                 var position = ball.position
                 var velocity = body.velocity
@@ -1913,7 +1959,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             emitParticles(at: n.position, color: palette[id % palette.count],
                           direction: .pi / 2, count: 7)
             n.physicsBody=nil; n.zPosition=4
-            n.run(squishAction)
+            if laser != nil {
+                n.removeFromParent()
+            } else {
+                n.run(squishAction)
+            }
             if firstCrush == nil {
                 firstCrush = elapsed
                 model?.unlock(.firstCrush)
@@ -1921,9 +1971,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             if (isLastBallStanding ? id == pickedID : id == 0), Achievement.qualifiesForInstantSquish(elapsed) {
                 model?.unlock(.instantSquish)
             }
-            if mode == .notes || (mode == .arenaFill && arenaType == .vortex) {
+            if mode == .notes || (mode == .arenaFill && (arenaType == .vortex || laser != nil)) {
                 let limit = mode == .notes ? GameModel.noteBallLimit : config.maximumBalls
-                splitCrusherBall(at: n.position, limit: limit)
+                splitRadialBall(at: n.position, limit: limit)
             } else if mode == .arenaFill {
                 if arenaType == .piston {
                     spawnFromPistonCorners()
@@ -1949,6 +1999,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             elapsed = runTime(); accumulatedActiveTime = elapsed; activeRunStart = nil
             model?.finish(time:elapsed,count:balls.count,first:firstCrush); isPaused=true
             stopHum()
+            laser?.silence()
         }
         #if DEBUG
         let crushCost = (CACurrentMediaTime()-crushStart)*1000
@@ -1956,6 +2007,161 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             logger.debug("Crush processing: \(crushCost, format: .fixed(precision: 1)) ms; first: \(isFirstCrush); balls: \(self.balls.count)")
         }
         #endif
+    }
+}
+
+// MARK: - Laser
+
+private final class RotatingLaser {
+    static let hubRadius: CGFloat = 16
+    static let halfWidth: CGFloat = 3
+    let node = SKNode()
+    private let rotor = SKNode()
+    private let beam = SKNode()
+    private let sight = SKShapeNode()
+    private let lens = SKShapeNode(circleOfRadius: 3.5)
+    private let charge = GameSoundPlayer(resource: "laserCharge", volume: 0.13)
+    private let discharge = GameSoundPlayer(resource: "laserBurst", volume: 0.24)
+    private var phase: TimeInterval = 0
+    private var firing = false
+    private var charging = false
+    private var previousAngle: CGFloat = 0
+    private var sweep: ClosedRange<CGFloat>?
+    private(set) var angle: CGFloat = 0
+    var checksHits: Bool { sweep != nil }
+
+    init(radius: CGFloat) {
+        node.position = C.center
+        node.zPosition = 2
+        let body = SKPhysicsBody(circleOfRadius: Self.hubRadius)
+        body.isDynamic = false
+        body.categoryBitMask = PhysicsCategory.wall
+        body.restitution = 1
+        body.friction = 0
+        node.physicsBody = body
+        node.addChild(rotor)
+        let violet = UIColor(red: 0.44, green: 0.23, blue: 1, alpha: 1)
+        let ice = UIColor(red: 0.46, green: 0.84, blue: 1, alpha: 1)
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: Self.hubRadius, y: 0))
+        path.addLine(to: CGPoint(x: radius - 1, y: 0))
+        sight.path = path.copy(dashingWithPhase: 0, lengths: [4, 6])
+        sight.strokeColor = ice
+        rotor.addChild(sight)
+        beam.name = "laserBeam"
+        rotor.addChild(beam)
+        for (color, width, glow) in [(violet, Self.halfWidth * 2, CGFloat(7)), (ice, 3.5, 2), (.white, 1.6, 0)] {
+            let line = SKShapeNode(path: path)
+            line.strokeColor = color
+            line.lineWidth = width
+            line.glowWidth = glow
+            line.blendMode = .add
+            beam.addChild(line)
+        }
+        let flare = SKShapeNode(circleOfRadius: 4)
+        flare.position.x = radius - 3
+        flare.strokeColor = violet
+        flare.fillColor = ice
+        flare.glowWidth = 5
+        beam.addChild(flare)
+
+        let hub = SKShapeNode(circleOfRadius: Self.hubRadius)
+        hub.fillColor = C.background
+        hub.strokeColor = violet
+        hub.lineWidth = 2
+        hub.glowWidth = 2
+        rotor.addChild(hub)
+        let core = SKShapeNode(circleOfRadius: 8)
+        core.fillColor = violet.withAlphaComponent(0.45)
+        core.strokeColor = ice
+        rotor.addChild(core)
+        let barrel = SKShapeNode(rectOf: CGSize(width: 15, height: 8), cornerRadius: 2)
+        barrel.position.x = 10
+        barrel.fillColor = violet
+        barrel.strokeColor = ice
+        rotor.addChild(barrel)
+        lens.fillColor = .white
+        lens.strokeColor = ice
+        lens.glowWidth = 3
+        rotor.addChild(lens)
+        reset()
+    }
+
+    func prepare(in group: DispatchGroup) {
+        charge.prepareNote(index: 18, decay: 10, drop: -400, in: group)
+        discharge.prepareLaser(in: group)
+    }
+
+    func resumeSound(settings: LaserSettings) {
+        if firing { discharge.play(startTime: phase - settings.interval, restart: true) }
+    }
+
+    func silence() {
+        charge.stop()
+        discharge.stop()
+    }
+
+    func reset(keepAngle: Bool = false) {
+        silence()
+        if !keepAngle { angle = 0 }
+        rotor.zRotation = angle
+        phase = 0
+        firing = false
+        charging = false
+        sweep = nil
+        beam.isHidden = true
+        sight.isHidden = true
+        lens.setScale(1)
+    }
+
+    func advance(_ dt: TimeInterval, settings: LaserSettings, running: Bool, sound: Bool) {
+        previousAngle = angle
+        angle += CGFloat(dt * settings.degreesPerSecond * .pi / 180)
+        rotor.zRotation = angle
+        sweep = nil
+        guard running, dt > 0 else { return }
+
+        // Only test the portion of this physics step during which the beam was on.
+        let period = settings.interval + settings.burst
+        let end = phase + dt
+        if end >= settings.interval {
+            let startFraction = min(1, max(0, (settings.interval - phase) / dt))
+            let endFraction = min(1, (period - phase) / dt)
+            sweep = CGFloat(startFraction)...CGFloat(endFraction)
+        }
+        phase = end.truncatingRemainder(dividingBy: period)
+        let live = phase >= settings.interval
+        let warning = !live && settings.interval - phase <= 0.32
+        if sound && warning && !charging { charge.play(restart: true) }
+        if sound && live && !firing { discharge.play(restart: true) }
+        if firing && !live { discharge.stop() }
+        charging = warning
+        firing = live
+        beam.isHidden = !live
+        sight.isHidden = !warning
+        let intensity = CGFloat(1 - (settings.interval - phase) / 0.32)
+        if warning { sight.alpha = 0.2 + intensity * 0.55 }
+        lens.setScale(live ? 2 : (warning ? 1 + intensity : 1))
+    }
+
+    func hits(from start: CGPoint, to end: CGPoint, radius: CGFloat) -> Bool {
+        guard let sweep else { return false }
+        // In the beam's rotating frame the ray points along positive X.
+        // Small substeps bound error at the rim and catch fast balls crossing the ray.
+        let delta = angle - previousAngle
+        let travel = hypot(end.x - start.x, end.y - start.y) + abs(delta) * C.sceneSize.width / 2
+        let steps = max(1, Int(ceil(travel / (radius + Self.halfWidth))))
+        for i in 0...steps {
+            let t = sweep.lowerBound + (sweep.upperBound - sweep.lowerBound) * CGFloat(i) / CGFloat(steps)
+            let a = previousAngle + delta * t
+            let dx = start.x + t * (end.x - start.x) - C.center.x
+            let dy = start.y + t * (end.y - start.y) - C.center.y
+            let x = dx * cos(a) + dy * sin(a)
+            let y = dy * cos(a) - dx * sin(a)
+            let gap = max(0, Self.hubRadius - x)
+            if gap * gap + y * y <= (radius + Self.halfWidth) * (radius + Self.halfWidth) { return true }
+        }
+        return false
     }
 }
 
@@ -2167,6 +2373,26 @@ private final class GameSoundPlayer {
         return Self.waveData(mix, sampleRate: sampleRate)
     }
 
+    // A falling zap settles into a soft modulated tone until the burst ends.
+    func prepareLaser(in group: DispatchGroup) {
+        queue.async(group: group) { [weak self] in
+            guard let self else { return }
+            let rate = 22050
+            var samples = [Float]()
+            for frame in 0..<(2 * rate) {
+                let t = Double(frame) / Double(rate)
+                let phase = 2 * Double.pi * (195 * t + 42 * (1 - exp(-32 * t)))
+                let buzz = sin(phase + 0.65 * sin(2 * phase)) + 0.28 * sin(phase * 1.51)
+                let gain = min(1, t * 500, (2 - t) * 40) * (0.22 + 0.7 * exp(-16 * t))
+                samples.append(Float(gain * buzz * (0.88 + 0.12 * sin(110 * t))))
+            }
+            let data = Self.waveData(samples, sampleRate: rate)
+            guard let player = try? AVAudioPlayer(data: data), player.prepareToPlay() else { return }
+            player.volume = self.volume
+            self.players = [player]
+        }
+    }
+
     func prepareNote(index: Int, decay: Double = 12, drop: Double = 0, in group: DispatchGroup) {
         queue.async(group: group) { [weak self] in
             guard let self else { return }
@@ -2275,7 +2501,7 @@ extension GameModel.Arena {
         switch self {
         case .square: sides = 4
         case .octagon: sides = 8
-        case .circle, .vortex: sides = 128 // Keep chord error below 0.06 scene points.
+        case .circle, .vortex, .laser: sides = 128 // Keep chord error below 0.06 scene points.
         case .round, .piston, .hexagon: preconditionFailure("Expected a Soundwave arena")
         }
         let halfAngle = CGFloat.pi / CGFloat(sides)
@@ -2337,7 +2563,9 @@ private final class NoteBorder {
             labels.append(label)
             let tone = GameSoundPlayer(resource: "note", volume: 0.4)
             // Separate players let pads with the same pitch ring simultaneously.
+            #if !SURVIVAL_BENCHMARK
             tone.prepareNote(index: i % 16, in: group)
+            #endif
             tones.append(tone)
         }
         reset()

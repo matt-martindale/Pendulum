@@ -1,6 +1,12 @@
 import SwiftUI
 import SpriteKit
 
+struct LaserSettings: Codable, Equatable {
+    var degreesPerSecond = 72.0
+    var burst = 0.4
+    var interval = 2.0
+}
+
 struct GameConfiguration: Codable, Equatable {
     struct Piston: Codable, Equatable {
         static let descentRange = 0.25...2.0
@@ -66,6 +72,7 @@ struct GameConfiguration: Codable, Equatable {
         return Self.center.y - arenaRadius * (Self.spinnerFloorRatio + Self.spinnerFloorDepth * (1 - t * t))
     }
 
+    var laser = LaserSettings()
     var spinnerSize = 100.0
     var spinnerSpeed = 100.0
     var arenaRadius: CGFloat = 184
@@ -103,6 +110,7 @@ struct GameConfiguration: Codable, Equatable {
     // Older configurations used the swing timing for both arenas.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        laser = try c.decodeIfPresent(LaserSettings.self, forKey: .laser) ?? LaserSettings()
         spinnerSize = try c.decodeIfPresent(Double.self, forKey: .spinnerSize) ?? 100
         spinnerSpeed = try c.decodeIfPresent(Double.self, forKey: .spinnerSpeed) ?? 100
         arenaRadius = try c.decode(CGFloat.self, forKey: .arenaRadius)
@@ -123,6 +131,9 @@ struct GameConfiguration: Codable, Equatable {
     var recordKey: String {
         let values: [Double] = [Double(arenaRadius), Double(ballRadius), Double(hubRadius), swingDuration, Double(swingAngle), Double(bladeLength), Double(bladeHalfAngle), Double(effectiveGravity), Double(restitution), Double(maximumBalls)]
         var base = values.map { String($0) }.joined(separator: "|")
+        if laser != LaserSettings() {
+            base += "|laser|\(laser.degreesPerSecond)|\(laser.burst)|\(laser.interval)"
+        }
         if spinnerSize != 100 || spinnerSpeed != 100 {
             base += "|spinner|\(spinnerSize)|\(spinnerSpeed)"
         }

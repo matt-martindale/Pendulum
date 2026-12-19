@@ -260,6 +260,11 @@ final class SurvivalLevel {
         .piston(seconds: 18, descentTime: 0.5, returnTime: 1.5,
             ballSize: 10, gravity: -8, restitution: 0.96,
             sideLength: 360, headWidth: 56, headThickness: 22, cornerAngle: 50, cornerReach: 25),
+
+        // Laser challenges follow the original 50 levels to preserve saved progress.
+        .laser(seconds: 12, rotation: 65, burst: 0.35, interval: 2.2, ballSpeed: 155),
+        .laser(seconds: 15, rotation: 95, burst: 0.45, interval: 1.9, ballSpeed: 185),
+        .laser(seconds: 18, rotation: 120, burst: 0.5, interval: 1.7, ballSpeed: 210),
     ]
 
     // MARK: - Bumper layouts (offsets from arena center in points)
@@ -342,6 +347,13 @@ final class SurvivalLevel {
         arena.zeroGravityLaunchSpeed = speed
         arena.restitution = restitution
         return arena
+    }
+
+    static func laser(seconds: TimeInterval, rotation: Double, burst: Double, interval: Double,
+                      ballSpeed: CGFloat) -> SurvivalLevel {
+        var arena = physics(size: 7, speed: ballSpeed, gravity: 0, restitution: 1)
+        arena.laser = LaserSettings(degreesPerSecond: rotation, burst: burst, interval: interval)
+        return SurvivalLevel(seconds: seconds, arenaType: .laser, arena: arena, obstacles: [])
     }
 
     // Size and rotation speed are percentages of the standard Vortex.
