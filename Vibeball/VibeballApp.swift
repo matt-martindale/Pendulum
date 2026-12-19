@@ -901,7 +901,8 @@ struct ContentView: View {
     @ViewBuilder
     private func arenaPicker(options: [GameModel.Arena], selection: Binding<GameModel.Arena>) -> some View {
         Text("ARENA").font(.caption).foregroundStyle(.secondary).padding(.top, 8)
-        HStack(spacing: 12) {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: min(3, options.count))
+        LazyVGrid(columns: columns, spacing: 12) {
             ForEach(options, id: \.self) { option in
                 let selected = selection.wrappedValue == option
                 Button { selection.wrappedValue = option } label: {
@@ -923,7 +924,7 @@ struct ContentView: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
-        }.fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func modeDescription(_ title: String, icon: String, color: Color, detail: String) -> some View {
