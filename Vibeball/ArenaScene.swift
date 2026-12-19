@@ -775,16 +775,20 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
     }
 
-    private func spawnFromPendulumCenter() {
+    private var pendulumSpawnY: CGFloat {
+        C.center.y + config.arenaRadius * 0.8
+    }
+
+    private func spawnFromPendulumTop() {
         let inset = config.ballRadius + 1
-        let startY = max(C.center.y, config.pivot.y + config.bladeLength + inset)
+        let startY = pendulumSpawnY
         for side: CGFloat in [-1, 1] {
             let startX = C.center.x + side * inset
             var point = CGPoint(x: startX, y: startY)
-            // Try nearby positions above the blade when several balls split at once.
+            // Search downward from the top row when several balls split at once.
             for slot in 0..<12 {
                 let candidate = CGPoint(x: startX + side * CGFloat(slot % 3) * 2 * inset,
-                                        y: startY + CGFloat(slot / 3) * 2 * inset)
+                                        y: startY - CGFloat(slot / 3) * 2 * inset)
                 if balls.values.allSatisfy({ hypot($0.position.x - candidate.x, $0.position.y - candidate.y) >= 2 * config.ballRadius }) {
                     point = candidate
                     break
@@ -1077,7 +1081,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         let colors = SurvivorColor.allCases
         let slots = colors.indices.shuffled()
         let spacing = arenaType == .piston ? square.width / 7 : config.ballRadius * 2 + 4
-        var startY = config.pivot.y + config.bladeLength + config.ballRadius + 14
+        var startY = pendulumSpawnY
         if arenaType == .piston {
             // The piston may be crossing the starting row when a color is picked.
             let clearance = config.ballRadius + 2
@@ -1978,7 +1982,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 if arenaType == .piston {
                     spawnFromPistonCorners()
                 } else {
-                    spawnFromPendulumCenter()
+                    spawnFromPendulumTop()
                 }
             }
             #if !SURVIVAL_BENCHMARK

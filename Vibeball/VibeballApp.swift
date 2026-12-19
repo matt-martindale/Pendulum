@@ -1210,7 +1210,7 @@ struct ContentView: View {
             HStack(spacing: 10) {
                 primaryButton("Play Again", action: arena.reset)
                 if model.showingSurvivorLoss {
-                    Button("Continue Watching", action: arena.continueWatching)
+                    Button("Keep Watching", action: arena.continueWatching)
                         .buttonStyle(SelectionPillStyle())
                 }
             }
