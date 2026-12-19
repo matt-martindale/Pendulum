@@ -13,6 +13,12 @@
 		518B502B29A71A042F207B2D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 42C6D7D53F82C2B5495B84AB /* Assets.xcassets */; };
 		6BFC58083A9258F63B2353C3 /* ArenaScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90DC82425FF4C198B3A0896A /* ArenaScene.swift */; };
 		795624C4895C59FEC099D359 /* GameConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 253B1F57EC637F8FAA56F9F7 /* GameConfiguration.swift */; };
+		A114CD03FE102090FFFFFF02 /* Infection.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF01 /* Infection.wav */; };
+		A114CD03FE102090FFFFFF12 /* InfectionLow.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF11 /* InfectionLow.wav */; };
+		A114CD03FE102090FFFFFF22 /* InfectionHigh.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF21 /* InfectionHigh.wav */; };
+		A114CD03FE102090FFFFFF32 /* BrickBreak.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF31 /* BrickBreak.wav */; };
+		A114CD03FE102090FFFFFF42 /* TargetBreak.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF41 /* TargetBreak.wav */; };
+		A114CD03FE102090FFFFFF52 /* BrickTap.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF51 /* BrickTap.wav */; };
 		A935BB691B6A810037D9BFD1 /* VibeballApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFFA5B6A06A08A8489C03DB8 /* VibeballApp.swift */; };
 		AF6289402B89064E26F76131 /* soft-hammer-thud.wav in Resources */ = {isa = PBXBuildFile; fileRef = 779931E14D588782C85EEFA5 /* soft-hammer-thud.wav */; };
 		B53C98B704964943AE33054F /* SurvivalLevel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF63493BB05643EC9465AF81 /* SurvivalLevel.swift */; };
@@ -21,12 +27,7 @@
 		C811840630D5FDD70094CC48 /* Zombie1.wav in Resources */ = {isa = PBXBuildFile; fileRef = C81183FF30D5FDD70094CC48 /* Zombie1.wav */; };
 		C811840730D5FDD70094CC48 /* Zombie4.wav in Resources */ = {isa = PBXBuildFile; fileRef = C811840230D5FDD70094CC48 /* Zombie4.wav */; };
 		C811840830D5FDD70094CC48 /* Zombie5.wav in Resources */ = {isa = PBXBuildFile; fileRef = C811840330D5FDD70094CC48 /* Zombie5.wav */; };
-		A114CD03FE102090FFFFFF02 /* Infection.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF01 /* Infection.wav */; };
-		A114CD03FE102090FFFFFF32 /* BrickBreak.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF31 /* BrickBreak.wav */; };
-		A114CD03FE102090FFFFFF52 /* BrickTap.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF51 /* BrickTap.wav */; };
-		A114CD03FE102090FFFFFF42 /* TargetBreak.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF41 /* TargetBreak.wav */; };
-		A114CD03FE102090FFFFFF12 /* InfectionLow.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF11 /* InfectionLow.wav */; };
-		A114CD03FE102090FFFFFF22 /* InfectionHigh.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF21 /* InfectionHigh.wav */; };
+		C811841830D64CEE0094CC48 /* laser.wav in Resources */ = {isa = PBXBuildFile; fileRef = C811841730D64CEE0094CC48 /* laser.wav */; };
 		C8A5DD6830CE61F900168A85 /* electric-hum.wav in Resources */ = {isa = PBXBuildFile; fileRef = C8A5DD6730CE61F900168A85 /* electric-hum.wav */; };
 		C8A5DD6A30D09B9A00168A85 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C8A5DD6930D09B9A00168A85 /* PrivacyInfo.xcprivacy */; };
 		EDC54839A69F4729940DD001 /* ColorWars.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDC54839A69F4729940DD002 /* ColorWars.swift */; };
@@ -41,6 +42,12 @@
 		779931E14D588782C85EEFA5 /* soft-hammer-thud.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "soft-hammer-thud.wav"; sourceTree = "<group>"; };
 		87806E6F0F38189F5A054862 /* whoosh.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = whoosh.wav; sourceTree = "<group>"; };
 		90DC82425FF4C198B3A0896A /* ArenaScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArenaScene.swift; sourceTree = "<group>"; };
+		A114CD03FE102090FFFFFF01 /* Infection.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Infection.wav; sourceTree = "<group>"; };
+		A114CD03FE102090FFFFFF11 /* InfectionLow.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = InfectionLow.wav; sourceTree = "<group>"; };
+		A114CD03FE102090FFFFFF21 /* InfectionHigh.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = InfectionHigh.wav; sourceTree = "<group>"; };
+		A114CD03FE102090FFFFFF31 /* BrickBreak.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = BrickBreak.wav; sourceTree = "<group>"; };
+		A114CD03FE102090FFFFFF41 /* TargetBreak.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = TargetBreak.wav; sourceTree = "<group>"; };
+		A114CD03FE102090FFFFFF51 /* BrickTap.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = BrickTap.wav; sourceTree = "<group>"; };
 		AF63493BB05643EC9465AF81 /* SurvivalLevel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurvivalLevel.swift; sourceTree = "<group>"; };
 		BFFA5B6A06A08A8489C03DB8 /* VibeballApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibeballApp.swift; sourceTree = "<group>"; };
 		C81183FF30D5FDD70094CC48 /* Zombie1.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Zombie1.wav; sourceTree = "<group>"; };
@@ -48,12 +55,7 @@
 		C811840130D5FDD70094CC48 /* Zombie3.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Zombie3.wav; sourceTree = "<group>"; };
 		C811840230D5FDD70094CC48 /* Zombie4.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Zombie4.wav; sourceTree = "<group>"; };
 		C811840330D5FDD70094CC48 /* Zombie5.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Zombie5.wav; sourceTree = "<group>"; };
-		A114CD03FE102090FFFFFF01 /* Infection.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Infection.wav; sourceTree = "<group>"; };
-		A114CD03FE102090FFFFFF31 /* BrickBreak.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = BrickBreak.wav; sourceTree = "<group>"; };
-		A114CD03FE102090FFFFFF51 /* BrickTap.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = BrickTap.wav; sourceTree = "<group>"; };
-		A114CD03FE102090FFFFFF41 /* TargetBreak.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = TargetBreak.wav; sourceTree = "<group>"; };
-		A114CD03FE102090FFFFFF11 /* InfectionLow.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = InfectionLow.wav; sourceTree = "<group>"; };
-		A114CD03FE102090FFFFFF21 /* InfectionHigh.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = InfectionHigh.wav; sourceTree = "<group>"; };
+		C811841730D64CEE0094CC48 /* laser.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = laser.wav; sourceTree = "<group>"; };
 		C8A5DD6730CE61F900168A85 /* electric-hum.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "electric-hum.wav"; sourceTree = "<group>"; };
 		C8A5DD6930D09B9A00168A85 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		EDC54839A69F4729940DD002 /* ColorWars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorWars.swift; sourceTree = "<group>"; };
@@ -105,6 +107,7 @@
 				A114CD03FE102090FFFFFF41 /* TargetBreak.wav */,
 				A114CD03FE102090FFFFFF11 /* InfectionLow.wav */,
 				A114CD03FE102090FFFFFF21 /* InfectionHigh.wav */,
+				C811841730D64CEE0094CC48 /* laser.wav */,
 			);
 			path = "Sound assets";
 			sourceTree = "<group>";
@@ -177,6 +180,7 @@
 			files = (
 				C8A5DD6A30D09B9A00168A85 /* PrivacyInfo.xcprivacy in Resources */,
 				C8A5DD6830CE61F900168A85 /* electric-hum.wav in Resources */,
+				C811841830D64CEE0094CC48 /* laser.wav in Resources */,
 				AF6289402B89064E26F76131 /* soft-hammer-thud.wav in Resources */,
 				C811840430D5FDD70094CC48 /* Zombie3.wav in Resources */,
 				C811840530D5FDD70094CC48 /* Zombie2.wav in Resources */,

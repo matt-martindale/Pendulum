@@ -259,7 +259,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             brickAudio.prepare(in: audio)
             targetAudio.prepare(in: audio)
         } else if let laser {
-            laser.prepare(in: audio)
+            laser.prepare(config.laser, in: audio)
             crushAudio.prepare(in: audio)
             if let model, model.mode == .notes {
                 border = NoteBorder(arena: arenaType, box: square, count: model.noteCount, group: audio)
@@ -1142,6 +1142,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         config = next
         if old.laser.burst != next.laser.burst || old.laser.interval != next.laser.interval {
             laser?.reset(keepAngle: true)
+            laser?.prepare(next.laser)
         }
         let spinnerResized = arenaType == .vortex && old.spinnerSize != next.spinnerSize
         if spinnerResized, let previous = crusher {
@@ -1335,7 +1336,6 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         updateHum()
         let shouldRun = active && model?.phase == .running
         if !shouldRun { laser?.silence() }
-        else if activeRunStart == nil, soundEnabled { laser?.resumeSound(settings: config.laser) }
         if shouldRun != (activeRunStart != nil) {
             let now = CACurrentMediaTime()
             if shouldRun { activeRunStart = now; prepareHaptics() }
@@ -2012,6 +2012,12 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
 
 // MARK: - Laser
 
+private extension LaserSettings {
+    // The firing transient in laser.wav starts at 1.041 seconds.
+    static let fireOffset = 1.041
+    var chargeDuration: TimeInterval { min(interval, Self.fireOffset) }
+}
+
 private final class RotatingLaser {
     static let hubRadius: CGFloat = 16
     static let halfWidth: CGFloat = 3
@@ -2020,11 +2026,9 @@ private final class RotatingLaser {
     private let beam = SKNode()
     private let sight = SKShapeNode()
     private let lens = SKShapeNode(circleOfRadius: 3.5)
-    private let charge = GameSoundPlayer(resource: "laserCharge", volume: 0.13)
-    private let discharge = GameSoundPlayer(resource: "laserBurst", volume: 0.24)
+    private let audio = GameSoundPlayer(resource: "laser", volume: 0.24)
     private var phase: TimeInterval = 0
-    private var firing = false
-    private var charging = false
+    private var playing = false
     private var previousAngle: CGFloat = 0
     private var sweep: ClosedRange<CGFloat>?
     private(set) var angle: CGFloat = 0
@@ -2087,18 +2091,13 @@ private final class RotatingLaser {
         reset()
     }
 
-    func prepare(in group: DispatchGroup) {
-        charge.prepareNote(index: 18, decay: 10, drop: -400, in: group)
-        discharge.prepareLaser(in: group)
-    }
-
-    func resumeSound(settings: LaserSettings) {
-        if firing { discharge.play(startTime: phase - settings.interval, restart: true) }
+    func prepare(_ settings: LaserSettings, in group: DispatchGroup? = nil) {
+        audio.prepareLaser(settings, in: group)
     }
 
     func silence() {
-        charge.stop()
-        discharge.stop()
+        if playing { audio.stop() }
+        playing = false
     }
 
     func reset(keepAngle: Bool = false) {
@@ -2106,8 +2105,6 @@ private final class RotatingLaser {
         if !keepAngle { angle = 0 }
         rotor.zRotation = angle
         phase = 0
-        firing = false
-        charging = false
         sweep = nil
         beam.isHidden = true
         sight.isHidden = true
@@ -2131,15 +2128,22 @@ private final class RotatingLaser {
         }
         phase = end.truncatingRemainder(dividingBy: period)
         let live = phase >= settings.interval
-        let warning = !live && settings.interval - phase <= 0.32
-        if sound && warning && !charging { charge.play(restart: true) }
-        if sound && live && !firing { discharge.play(restart: true) }
-        if firing && !live { discharge.stop() }
-        charging = warning
-        firing = live
+        let lead = settings.chargeDuration
+        let offset = phase - (settings.interval - lead)
+        let warning = !live && offset >= 0
+        // A single clip keeps the firing transient continuous with the charge.
+        // Re-enter at the current offset after a pause, including mid-charge.
+        if sound && offset >= 0 {
+            if !playing || end >= period {
+                audio.play(startTime: offset, restart: true)
+                playing = true
+            }
+        } else {
+            silence()
+        }
         beam.isHidden = !live
         sight.isHidden = !warning
-        let intensity = CGFloat(1 - (settings.interval - phase) / 0.32)
+        let intensity = CGFloat(offset / lead)
         if warning { sight.alpha = 0.2 + intensity * 0.55 }
         lens.setScale(live ? 2 : (warning ? 1 + intensity : 1))
     }
@@ -2373,24 +2377,39 @@ private final class GameSoundPlayer {
         return Self.waveData(mix, sampleRate: sampleRate)
     }
 
-    // A falling zap settles into a soft modulated tone until the burst ends.
-    func prepareLaser(in group: DispatchGroup) {
+    func prepareLaser(_ settings: LaserSettings, in group: DispatchGroup?) {
         queue.async(group: group) { [weak self] in
-            guard let self else { return }
-            let rate = 22050
-            var samples = [Float]()
-            for frame in 0..<(2 * rate) {
-                let t = Double(frame) / Double(rate)
-                let phase = 2 * Double.pi * (195 * t + 42 * (1 - exp(-32 * t)))
-                let buzz = sin(phase + 0.65 * sin(2 * phase)) + 0.28 * sin(phase * 1.51)
-                let gain = min(1, t * 500, (2 - t) * 40) * (0.22 + 0.7 * exp(-16 * t))
-                samples.append(Float(gain * buzz * (0.88 + 0.12 * sin(110 * t))))
-            }
-            let data = Self.waveData(samples, sampleRate: rate)
-            guard let player = try? AVAudioPlayer(data: data), player.prepareToPlay() else { return }
-            player.volume = self.volume
-            self.players = [player]
+            guard let self,
+                  let url = Bundle.main.url(forResource: resource, withExtension: "wav"),
+                  let data = Self.laserData(from: url, settings: settings),
+                  let player = try? AVAudioPlayer(data: data), player.prepareToPlay() else { return }
+            player.volume = volume
+            players = [player]
+            playingIndex = nil
         }
+    }
+
+    static func laserData(from url: URL, settings: LaserSettings) -> Data? {
+        guard let file = try? AVAudioFile(forReading: url) else { return nil }
+        let format = file.processingFormat
+        let rate = format.sampleRate
+        let channels = Int(format.channelCount)
+        // Keep the end of the charge for rapid fire and trim the decay to beam length.
+        let start = LaserSettings.fireOffset - settings.chargeDuration
+        file.framePosition = AVAudioFramePosition((start * rate).rounded())
+        let frames = Int(((settings.chargeDuration + settings.burst) * rate).rounded())
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)),
+              (try? file.read(into: buffer)) != nil, buffer.frameLength == frames,
+              let samples = buffer.floatChannelData else { return nil }
+        let fadeIn = Float(rate * 0.008)
+        let fadeOut = Float(rate * min(0.08, settings.burst * 0.3))
+        var mix = [Float]()
+        mix.reserveCapacity(frames * channels)
+        for frame in 0..<frames {
+            let gain = min(1, Float(frame) / fadeIn, Float(frames - 1 - frame) / fadeOut)
+            for channel in 0..<channels { mix.append(samples[channel][frame] * gain) }
+        }
+        return waveData(mix, sampleRate: Int(rate), channels: channels)
     }
 
     func prepareNote(index: Int, decay: Double = 12, drop: Double = 0, in group: DispatchGroup) {
@@ -2414,7 +2433,7 @@ private final class GameSoundPlayer {
         }
     }
 
-    private static func waveData(_ mix: [Float], sampleRate: Int) -> Data {
+    private static func waveData(_ mix: [Float], sampleRate: Int, channels: Int = 1) -> Data {
         let peak = mix.reduce(Float(1)) { max($0, abs($1)) }
         let byteCount = UInt32(mix.count * 2)
         var data = Data("RIFF".utf8)
@@ -2426,10 +2445,10 @@ private final class GameSoundPlayer {
         data.append(contentsOf: "WAVEfmt ".utf8)
         append(UInt32(16))
         append(UInt16(1)) // PCM
-        append(UInt16(1)) // Mono
+        append(UInt16(channels))
         append(UInt32(sampleRate))
-        append(UInt32(sampleRate * 2))
-        append(UInt16(2))
+        append(UInt32(sampleRate * channels * 2))
+        append(UInt16(channels * 2))
         append(UInt16(16))
         data.append(contentsOf: "data".utf8)
         append(byteCount)
