@@ -129,7 +129,16 @@ struct InfectionRun {
 }
 
 enum Achievement: String, CaseIterable {
-    case firstCrush, instantSquish, overload, survivor, veteran, againstAllOdds, perfectHarmony, outbreak, unstoppable
+    case firstCrush,
+         instantSquish,
+         overload,
+         survivor,
+         veteran,
+         againstAllOdds,
+         perfectHarmony,
+         outbreak,
+         shockwave,
+         unstoppable
 
     static func qualifiesForInstantSquish(_ elapsed: TimeInterval) -> Bool {
         (0...0.05).contains(elapsed)
@@ -153,6 +162,7 @@ enum Achievement: String, CaseIterable {
         case .veteran: return ("Veteran", "Reach level 25 in Survival.")
         case .againstAllOdds: return ("Against All Odds", "Pick the winner in Last Ball Standing.")
         case .perfectHarmony: return ("Perfect Harmony", "Light all 64 Soundwave notes with one ball.")
+        case .shockwave: return ("Chain Reaction", "Clear every target in Shockwave using the default settings.")
         case .outbreak: return ("Outbreak", "Infect every ball in Infection using the default settings.")
         case .unstoppable: return ("Unstoppable", "Beat all 50 Survival levels.")
         }
@@ -218,7 +228,7 @@ final class GameModel: ObservableObject {
         case lastBallStanding = "Last Ball Standing"
         case infection = "Infection"
         case colorWars = "Color Wars"
-        case chainReaction = "Chain Reaction"
+        case shockwave = "Shockwave"
 
         var supportsCustomization: Bool { self != .survival }
     }
@@ -249,7 +259,7 @@ final class GameModel: ObservableObject {
     static let noteBallLimit = 32
     static let noteRange = 1...64
     var arenaType: Arena {
-        if mode == .chainReaction { return .circle }
+        if mode == .shockwave { return .circle }
         if mode == .colorWars { return .square }
         if mode == .infection { return infectionArena }
         if mode == .notes { return noteArena }
@@ -268,13 +278,16 @@ final class GameModel: ObservableObject {
 
     @Published var chainTargetsCleared = 0
     var chainTargetsLeft: Int { chainSettings.count - chainTargetsCleared }
+    var earnsShockwave: Bool {
+        mode == .shockwave && chainTargetsLeft == 0 && chainSettings == ChainSettings()
+    }
     var chainProgress: Double { Double(chainTargetsCleared) / Double(chainSettings.count) }
     @Published var chainSettings = ChainSettings.load() {
         didSet { UserDefaults.standard.set(try? JSONEncoder().encode(chainSettings), forKey: "chainSettings") }
     }
 
     var arenaConfiguration: GameConfiguration {
-        if mode == .chainReaction {
+        if mode == .shockwave {
             var arena = GameConfiguration.defaults
             arena.maximumBalls = chainSettings.count + 1
             arena.ballRadius = 6
@@ -389,6 +402,7 @@ final class GameModel: ObservableObject {
         switch savedMode {
         case "Arena Fill": mode = .arenaFill
         case "Note Hunt": mode = .notes
+        case "Chain Reaction": mode = .shockwave
         default: mode = Mode(rawValue: savedMode) ?? .arenaFill
         }
         manualArena = selectedArena

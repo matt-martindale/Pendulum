@@ -239,13 +239,13 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         preparation.enter()
         let textures: [SKTexture] = switch model?.mode {
         case .colorWars: Array(Self.warTextures.values)
-        case .chainReaction: [Self.whiteTexture, Self.chainTexture]
+        case .shockwave: [Self.whiteTexture, Self.chainTexture]
         case .infection: [Self.whiteTexture, Self.contagiousTexture, Self.neutralTexture]
         case .survival: [firstBallTexture]
         default: Self.ballTextures
         }
         SKTexture.preload(textures) { [preparation] in preparation.leave() }
-        if model?.mode == .chainReaction {
+        if model?.mode == .shockwave {
             for index in 0..<24 {
                 let tone = GameSoundPlayer(resource: "note", volume: 0.22)
                 tone.prepareNote(index: index, decay: 26, in: audio)
@@ -439,7 +439,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         ring.physicsBody = SKPhysicsBody(edgeLoopFrom: outline)
         ring.physicsBody?.categoryBitMask = PhysicsCategory.wall; ring.physicsBody?.restitution = 1; ring.physicsBody?.friction = 0
         arenaLayer.addChild(ring)
-        if model?.mode == .infection || model?.mode == .chainReaction { return }
+        if model?.mode == .infection || model?.mode == .shockwave { return }
         if arenaType == .vortex, let crusher {
             setupSpinnerFloor()
             arenaLayer.addChild(crusher.node)
@@ -595,12 +595,12 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             }
             return
         }
-        guard let model, model.mode == .infection || model.mode == .chainReaction else {
+        guard let model, model.mode == .infection || model.mode == .shockwave else {
             preparedBall = makeBall(texture: firstBallTexture)
             return
         }
         if model.mode == .infection { infection = InfectionRun(settings: model.infectionSettings) }
-        let targetCount = model.mode == .chainReaction ? model.chainSettings.count : infection.seed
+        let targetCount = model.mode == .shockwave ? model.chainSettings.count : infection.seed
         let offsets = shelters.centers.isEmpty ? [] : shelters.startingOffsets(for: infection.settings)
         let reach = arenaType == .hexagon ? config.hexagonApothem - config.ballRadius - 1
                                             : config.arenaRadius - 2 * config.ballRadius
@@ -696,8 +696,8 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         if model?.mode == .colorWars {
             ball = makeBall(texture: Self.warTextures[WarTeam.team(forBall: id)]!)
             ball.physicsBody?.contactTestBitMask = 0
-        } else if model?.mode == .infection || model?.mode == .chainReaction {
-            ball = makeBall(texture: model?.mode == .chainReaction ? Self.chainTexture : Self.contagiousTexture)
+        } else if model?.mode == .infection || model?.mode == .shockwave {
+            ball = makeBall(texture: model?.mode == .shockwave ? Self.chainTexture : Self.contagiousTexture)
             ball.physicsBody?.contactTestBitMask = PhysicsCategory.ball
         } else if id == 0 {
             // A level or mode change can reuse a scene with identical physics.
@@ -717,7 +717,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         if !UIAccessibility.isReduceMotionEnabled {
             let color: UIColor = switch model?.mode {
             case .colorWars: WarTeam.team(forBall: id).color
-            case .chainReaction: .systemOrange
+            case .shockwave: .systemOrange
             case .infection: Self.contagiousColor
             case .survival: C.survivalBallColor(level: model?.survivalLevel ?? 1)
             default: C.survivorPalette[id % paletteCount]
@@ -863,7 +863,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             return warBoard.allowsPinkLaunch(at: p, radius: config.ballRadius)
                 && balls.values.allSatisfy { hypot(p.x - $0.position.x, p.y - $0.position.y) > 2 * config.ballRadius }
         }
-        if model?.mode == .infection || model?.mode == .chainReaction {
+        if model?.mode == .infection || model?.mode == .shockwave {
             let dx = p.x - C.center.x, dy = p.y - C.center.y
             guard shelters.outside(CGPoint(x: dx, y: dy), clearance: config.ballRadius) else { return false }
             if arenaType == .hexagon {
@@ -962,7 +962,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private var launchGuideColor: UIColor {
         guard valid(launchGuide.position) else { return .systemRed }
         if warBoard != nil { return WarTeam.pink.color }
-        if model?.mode == .chainReaction { return .systemOrange }
+        if model?.mode == .shockwave { return .systemOrange }
         return model?.mode == .infection ? Self.contagiousColor : .white
     }
 
@@ -1082,7 +1082,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         beginRun()
     }
     private func beginRun() {
-        if model?.mode == .chainReaction {
+        if model?.mode == .shockwave {
             chainSeed = nextID - 1
             startMovingTargets(except: nextID - 1)
         }
@@ -1331,7 +1331,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         waves.removeAll()
         chainSeed = nil
         chainContact = nil
-        if model?.mode == .chainReaction { model?.chainTargetsCleared = 0 }
+        if model?.mode == .shockwave { model?.chainTargetsCleared = 0 }
         model?.infectedCount = 0
         model?.contagiousCount = 0
         if let warBoard {
@@ -1594,7 +1594,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             warBoard.queueHit(contact)
             return
         }
-        if model?.mode == .chainReaction {
+        if model?.mode == .shockwave {
             if let seed = chainSeed, chainContact == nil,
                contact.bodyA.categoryBitMask == PhysicsCategory.ball,
                contact.bodyB.categoryBitMask == PhysicsCategory.ball,
@@ -1875,7 +1875,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 }
             }
         }
-        if let model, mode == .chainReaction {
+        if let model, mode == .shockwave {
             updateChain(model)
             return
         }
@@ -1958,7 +1958,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
 }
 
-// MARK: - Chain Reaction
+// MARK: - Shockwave
 
 private struct Shockwave {
     let node: SKShapeNode
@@ -2033,6 +2033,7 @@ private extension ArenaScene {
                 waves.append(wave)
             }
             model.chainTargetsCleared = settings.count - balls.count
+            if model.earnsShockwave { model.unlock(.shockwave) }
             model.balls = balls.count
             // Play one rising tone per physics step, even when several discs overlap.
             if soundEnabled, !chainTones.isEmpty {

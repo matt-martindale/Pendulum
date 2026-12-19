@@ -250,7 +250,7 @@ private struct GameStats: View {
 
     private var meter: (title: String, fraction: Double, tint: Color) {
         switch model.mode {
-        case .chainReaction:
+        case .shockwave:
             return ("Targets cleared", model.chainProgress, .orange)
         case .colorWars:
             return ("Your targets cleared", Double(model.warScore[.pink]) / Double(WarScore.targetCount), WarTeam.pink.tint)
@@ -272,7 +272,7 @@ private struct GameStats: View {
         VStack(spacing: 10) {
             HStack(alignment: .top, spacing: 8) {
                 switch model.mode {
-                case .chainReaction:
+                case .shockwave:
                     metric("Cleared", "\(model.chainTargetsCleared)/\(model.chainSettings.count)").foregroundStyle(.orange)
                     metric("Remaining", "\(model.chainTargetsLeft)")
                     metric("Time", GameModel.format(model.elapsed))
@@ -416,7 +416,7 @@ struct ContentView: View {
                     }
                 RunTimer(clock: model.clock)
                 switch model.mode {
-                case .chainReaction:
+                case .shockwave:
                     Text("Clear all \(model.chainSettings.count) targets")
                         .font(.headline.monospacedDigit()).foregroundStyle(.orange)
                 case .colorWars:
@@ -486,7 +486,7 @@ struct ContentView: View {
                 }
                 customizePhysicsButton
                     .opacity(model.phase == .ready || model.phase == .running ? 1 : 0)
-                if model.mode == .chainReaction {
+                if model.mode == .shockwave {
                     Text("\(model.chainTargetsCleared) / \(model.chainSettings.count) cleared")
                         .font(.system(.title2, design: .rounded, weight: .bold)).monospacedDigit()
                         .padding(.vertical, 6)
@@ -547,7 +547,7 @@ struct ContentView: View {
             SettingsView(model: model)
         }
         .sheet(isPresented: $showPhysics) {
-            if model.mode == .chainReaction {
+            if model.mode == .shockwave {
                 ChainSettingsView(model: model) { settings in
                     arena.reset()
                     model.chainSettings = settings
@@ -695,7 +695,7 @@ struct ContentView: View {
         .background(Color(uiColor: C.background))
     }
     private var placementHint: String {
-        if model.mode == .chainReaction { return "Tap an open spot or drag to aim the orange ball" }
+        if model.mode == .shockwave { return "Tap an open spot or drag to aim the orange ball" }
         return model.mode == .infection ? "Tap an open spot or drag to aim the green ball" : "Tap to place a ball, or drag to aim"
     }
     private var showingPlacementHint: Bool {
@@ -713,7 +713,7 @@ struct ContentView: View {
     }
     private var progressTint: Color {
         switch model.mode {
-        case .chainReaction: .orange
+        case .shockwave: .orange
         case .infection: .green
         case .lastBallStanding: model.survivorPick?.tint ?? .pink
         default: .pink
@@ -722,7 +722,7 @@ struct ContentView: View {
 
     @ViewBuilder private var progress: some View {
         switch model.mode {
-        case .chainReaction: ProgressView(value: model.chainProgress)
+        case .shockwave: ProgressView(value: model.chainProgress)
         case .colorWars: EmptyView()
         case .infection: ProgressView(value: Double(model.infectedCount) / Double(model.infectionSettings.total))
         case .notes: ProgressView(value: Double(model.litNotes) / Double(model.noteCount))
@@ -750,7 +750,7 @@ struct ContentView: View {
     }
     private func applySetup(mode: GameModel.Mode, arenaType: GameModel.Arena, level: Int) {
         guard model.phase == .ready else { return }
-        let changingChainMode = mode != model.mode && (model.mode == .chainReaction || mode == .chainReaction)
+        let changingChainMode = mode != model.mode && (model.mode == .shockwave || mode == .shockwave)
         if mode != model.mode { showColorPicker = true }
         let previousConfiguration = model.arenaConfiguration
         let previousObstacles = model.arenaObstacles
@@ -824,7 +824,7 @@ struct ContentView: View {
     private var setupButton: some View {
         Button(action: openSetup) {
             HStack(spacing: 10) {
-                ArenaPreview(arena: model.arenaType, showsSpinner: model.mode != .infection && model.mode != .colorWars && model.mode != .chainReaction).stroke(lineWidth: 1.3).frame(width: 22, height: 22)
+                ArenaPreview(arena: model.arenaType, showsSpinner: model.mode != .infection && model.mode != .colorWars && model.mode != .shockwave).stroke(lineWidth: 1.3).frame(width: 22, height: 22)
                 Text(model.mode.rawValue)
                 Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 18)
                 Text(model.arenaType.rawValue)
@@ -952,7 +952,7 @@ struct ContentView: View {
                                 HStack(spacing: 8) {
                                     Group {
                                         switch mode {
-                                        case .chainReaction: Image(systemName: "sparkles")
+                                        case .shockwave: Image(systemName: "sparkles")
                                         case .colorWars: Image(systemName: "square.split.2x1.fill")
                                         case .infection: Image(systemName: "circle.hexagongrid.fill")
                                         case .notes: Image(systemName: "music.note")
@@ -980,8 +980,8 @@ struct ContentView: View {
                             .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
-                    if draftMode == .chainReaction {
-                        modeDescription("Chain Reaction", icon: "sparkles", color: .orange,
+                    if draftMode == .shockwave {
+                        modeDescription("Shockwave", icon: "sparkles", color: .orange,
                                         detail: "Launch the orange ball to trigger a chain of shockwaves and clear the arena.")
                     } else if draftMode == .colorWars {
                         modeDescription("You’re Pink on the right", icon: "circle.fill", color: WarTeam.pink.tint,
@@ -1094,7 +1094,7 @@ struct ContentView: View {
 
     private var resultHeading: (title: String, icon: String, tint: Color) {
         switch model.mode {
-        case .chainReaction:
+        case .shockwave:
             return model.chainTargetsLeft == 0
                 ? ("All targets cleared!", "sparkles", .orange)
                 : ("\(model.chainTargetsLeft) \(model.chainTargetsLeft == 1 ? "target" : "targets") left", "flag.checkered", .orange)
@@ -1127,7 +1127,7 @@ struct ContentView: View {
 
     private var resultHeader: some View {
         let heading = resultHeading
-        let celebrate = (model.mode == .chainReaction && model.chainTargetsLeft == 0) || (model.mode == .colorWars && model.warScore.winner == .pink) || model.mode == .notes || (model.mode == .infection && model.infectedCount == model.infectionSettings.total) || (model.mode == .lastBallStanding &&
+        let celebrate = (model.mode == .shockwave && model.chainTargetsLeft == 0) || (model.mode == .colorWars && model.warScore.winner == .pink) || model.mode == .notes || (model.mode == .infection && model.infectedCount == model.infectionSettings.total) || (model.mode == .lastBallStanding &&
             model.survivingColor != nil && model.survivingColor == model.survivorPick)
         return VStack(spacing: 6) {
             ZStack {
@@ -1338,7 +1338,7 @@ private struct ChainSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Chain Reaction") {
+                Section("Shockwave") {
                     integerSlider("Targets", $draft.count, ChainSettings.countRange, step: 5)
                     integerSlider("Ball speed", $draft.speed, ChainSettings.speedRange, step: 5, unit: "pt/s")
                 }
@@ -1363,7 +1363,7 @@ private struct ChainSettingsView: View {
                     }
                 }
             }
-            .alert("Restart Chain Reaction?", isPresented: $confirmRestart) {
+            .alert("Restart Shockwave?", isPresented: $confirmRestart) {
                 Button("Restart", role: .destructive) { onApply(draft) }
                 Button("Cancel", role: .cancel) {}
             } message: {

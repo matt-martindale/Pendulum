@@ -19,6 +19,21 @@ enum ChainCheck {
         }
         print("Defaults and speed range passed")
 
+        let check = GameModel(candidate: SurvivalLevel.levels[0])
+        check.mode = .shockwave
+        for settings in [ChainSettings(), ChainSettings(count: 95), ChainSettings(speed: 30),
+                         ChainSettings(radius: 36), ChainSettings(duration: 3.6)] {
+            check.chainSettings = settings
+            check.chainTargetsCleared = settings.count - 1
+            precondition(!check.earnsShockwave)
+            check.chainTargetsCleared += 1
+            precondition(check.earnsShockwave == (settings == ChainSettings()))
+        }
+        check.chainSettings = ChainSettings()
+        check.mode = .infection
+        precondition(!check.earnsShockwave)
+        print("Shockwave trophy eligibility passed")
+
         guard let device = MTLCreateSystemDefaultDevice() else {
             print("Metal unavailable")
             return
@@ -26,7 +41,7 @@ enum ChainCheck {
         for settings in [ChainSettings(), ChainSettings(count: 150, speed: 10, radius: 80, duration: 1),
                          ChainSettings(count: 10, speed: 160, radius: 15, duration: 5)] {
             let model = GameModel(candidate: SurvivalLevel.levels[0])
-            model.mode = .chainReaction
+            model.mode = .shockwave
             model.chainSettings = settings
             precondition(ChainSettings.load() == settings)
             let scene = ArenaScene(model: model)
@@ -61,6 +76,7 @@ enum ChainCheck {
                 print(settings.count, model.chainTargetsCleared, model.chainTargetsLeft)
                 if settings.count == 150 { precondition(model.chainProgress == 1) }
                 precondition(model.chainTargetsLeft == model.balls)
+                precondition(model.earnsShockwave == (model.balls == 0 && settings == ChainSettings()))
                 precondition((model.chainProgress == 1) == (model.balls == 0))
                 precondition(scene.children.filter { $0.name?.hasPrefix("ball") == true }.count == model.balls)
                 scene.reset()
