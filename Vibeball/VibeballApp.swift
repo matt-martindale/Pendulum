@@ -890,6 +890,17 @@ struct ContentView: View {
         }.fixedSize(horizontal: false, vertical: true)
     }
 
+    private func modeDescription(_ title: String, icon: String, color: Color, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(title, systemImage: icon)
+                .font(.headline).foregroundStyle(color)
+            Text(detail)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+    }
+
     private var setupSheet: some View {
         VStack(spacing: 12) {
             HStack {
@@ -905,11 +916,11 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("MODE").font(.caption).foregroundStyle(.secondary)
-                    VStack(spacing: 6) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible())], spacing: 6) {
                         ForEach(GameModel.Mode.allCases, id: \.self) { mode in
                             let selected = draftMode == mode
                             Button { draftMode = mode } label: {
-                                HStack(spacing: 14) {
+                                HStack(spacing: 8) {
                                     Group {
                                         switch mode {
                                         case .colorWars: Image(systemName: "square.split.2x1.fill")
@@ -921,9 +932,12 @@ struct ContentView: View {
                                         }
                                     }.frame(width: 24).accessibilityHidden(true)
                                     Text(mode.rawValue)
-                                    Spacer()
+                                        .multilineTextAlignment(.leading)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Spacer(minLength: 0)
                                 }
                                 .padding(.horizontal, 12)
+                                .padding(.vertical, 5)
                                 .frame(minHeight: 46)
                                 .background(.white.opacity(selected ? 0.08 : 0.02), in: RoundedRectangle(cornerRadius: 12))
                                 .overlay {
@@ -937,32 +951,12 @@ struct ContentView: View {
                         }
                     }
                     if draftMode == .colorWars {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Label("You’re Pink on the right", systemImage: "circle.fill")
-                                .font(.headline).foregroundStyle(WarTeam.pink.tint)
-                            Text("Tap an open spot on the right or drag and release to launch your last pink ball.")
-                            Text("A hit paints a center brick. A matching hit breaks it. The other team can repaint it first.")
-                            Text("Break through and clear all \(WarScore.targetCount) pink targets on the left before Cyan clears the right. End targets never change color.")
-                            Text("\(model.warSettings.ballsPerTeam) per side · Center layers: \(model.warSettings.layers)")
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                        .padding(16)
-                        .background(WarTeam.pink.tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+                        modeDescription("You’re Pink on the right", icon: "circle.fill", color: WarTeam.pink.tint,
+                                        detail: "Break through the wall and clear all \(WarScore.targetCount) pink targets on the left before Cyan clears the right side.")
                     } else if draftMode == .infection {
                         arenaPicker(options: GameModel.Arena.infectionArenas, selection: $draftInfectionArena)
-                        VStack(alignment: .leading, spacing: 10) {
-                            Label("Infect all \(model.infectionSettings.total) balls", systemImage: "circle.hexagongrid.fill")
-                                .font(.headline).foregroundStyle(.green)
-                            Text("Launch one green ball into \(model.infectionSettings.uninfected) white balls. Each infected ball spreads on contact for \(model.infectionSettings.duration.formatted()) seconds, then turns dark green and stops spreading.")
-                            Text("Dark green balls still count. If the last bright green ball fades while any white balls remain, you lose.")
-                                .foregroundStyle(.secondary)
-                            if model.infectionSettings.safehouses > 0 {
-                                Label("Safehouses: \(model.infectionSettings.safehouses)", systemImage: "shield.fill")
-                                    .foregroundStyle(.cyan)
-                            }
-                        }
-                        .padding(16)
-                        .background(.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+                        modeDescription("Infect all \(model.infectionSettings.total) balls", icon: "circle.hexagongrid.fill", color: .green,
+                                        detail: "Launch the green ball and keep the infection spreading until no white balls remain.")
                     } else if draftMode == .survival {
                         let level = model.survivalLevels[draftLevel - 1]
                         HStack(spacing: 14) {
@@ -981,8 +975,8 @@ struct ContentView: View {
                         let options = music ? GameModel.Arena.noteArenas : [.round, .piston, .vortex]
                         arenaPicker(options: options, selection: selection)
                         if music {
-                            Text("Launch one ball. Each crush splits a ball in two, up to \(GameModel.noteBallLimit) balls. Each note plays once.")
-                                .font(.footnote).foregroundStyle(.secondary)
+                            modeDescription("Play every note", icon: "music.note", color: selectionColor,
+                                            detail: "Each crush splits a ball in two, helping you hit more notes.")
                         }
                     }
                 }.font(selectionFont)
