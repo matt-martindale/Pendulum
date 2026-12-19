@@ -27,3 +27,14 @@ swiftc -D SURVIVAL_BENCHMARK Vibeball/{GameConfiguration,GameModel,ColorWars,Sur
 ```
 
 The rule checks cover painting, repainting, breaking, target protection and scoring. With Metal available, a directed shot sequence verifies that a ball can cross through a broken brick and score. Nine simulated rounds cover default, minimum and maximum settings, starting sides, pause, resume, victory and reset.
+
+# Chain Reaction checks
+
+Run from the repository root on macOS with Xcode installed.
+
+```sh
+swiftc -D SURVIVAL_BENCHMARK Vibeball/{GameConfiguration,GameModel,ColorWars,SurvivalLevel,ArenaScene}.swift Tools/ChainCheck.swift -o /private/tmp/VibeChainCheck
+/private/tmp/VibeChainCheck
+```
+
+Checks cover multipliers, migration of saved settings and the full-clear bonus. With Metal available, 15 rounds exercise default play, dense arena clears, single-launch rounds, pause, resume, settings persistence and reset.

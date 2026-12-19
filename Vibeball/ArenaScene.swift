@@ -146,6 +146,12 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private static let warTextures = Dictionary(uniqueKeysWithValues: WarTeam.allCases.map {
         ($0, makeBallTexture(color: $0.color))
     })
+    private var waves: [Shockwave] = []
+    private var chainSeed: Int?
+    private var chainContact: Int?
+    private static let chainTexture = makeBallTexture(color: .systemOrange)
+    private var chainTones: [GameSoundPlayer] = []
+    private let chainBass = GameSoundPlayer(resource: "note", volume: 0.65)
     private var infection = InfectionRun()
     private var lastInfectionTime = -Double.infinity
     private var infectionPitch = 0
@@ -233,12 +239,20 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         preparation.enter()
         let textures: [SKTexture] = switch model?.mode {
         case .colorWars: Array(Self.warTextures.values)
+        case .chainReaction: [Self.whiteTexture, Self.chainTexture]
         case .infection: [Self.whiteTexture, Self.contagiousTexture, Self.neutralTexture]
         case .survival: [firstBallTexture]
         default: Self.ballTextures
         }
         SKTexture.preload(textures) { [preparation] in preparation.leave() }
-        if model?.mode == .colorWars {
+        if model?.mode == .chainReaction {
+            for index in 0..<24 {
+                let tone = GameSoundPlayer(resource: "note", volume: 0.22)
+                tone.prepareNote(index: index, decay: 26, in: audio)
+                chainTones.append(tone)
+            }
+            chainBass.prepareNote(index: -16, decay: 9, drop: 150, in: audio)
+        } else if model?.mode == .colorWars {
             brickTapAudio.prepare(in: audio)
             brickAudio.prepare(in: audio)
             targetAudio.prepare(in: audio)
@@ -263,6 +277,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         // Audio is optional. A stalled or failed player must never block the arena.
         audio.notify(queue: .main) { [weak self] in
             guard let self else { return }
+            if !chainTones.isEmpty {
+                audioReady = chainTones.contains { $0.isPrepared } || chainBass.isPrepared
+                return
+            }
             if warBoard != nil {
                 audioReady = brickTapAudio.isPrepared || brickAudio.isPrepared || targetAudio.isPrepared
                 return
@@ -421,7 +439,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         ring.physicsBody = SKPhysicsBody(edgeLoopFrom: outline)
         ring.physicsBody?.categoryBitMask = PhysicsCategory.wall; ring.physicsBody?.restitution = 1; ring.physicsBody?.friction = 0
         arenaLayer.addChild(ring)
-        if model?.mode == .infection { return }
+        if model?.mode == .infection || model?.mode == .chainReaction { return }
         if arenaType == .vortex, let crusher {
             setupSpinnerFloor()
             arenaLayer.addChild(crusher.node)
@@ -577,44 +595,49 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             }
             return
         }
-        guard let model, model.mode == .infection else {
+        guard let model, model.mode == .infection || model.mode == .chainReaction else {
             preparedBall = makeBall(texture: firstBallTexture)
             return
         }
-        infection = InfectionRun(settings: model.infectionSettings)
+        if model.mode == .infection { infection = InfectionRun(settings: model.infectionSettings) }
+        let targetCount = model.mode == .chainReaction ? model.chainSettings.count : infection.seed
         let offsets = shelters.centers.isEmpty ? [] : shelters.startingOffsets(for: infection.settings)
         let reach = arenaType == .hexagon ? config.hexagonApothem - config.ballRadius - 1
                                             : config.arenaRadius - 2 * config.ballRadius
-        for id in 0..<infection.seed {
+        for id in 0..<targetCount {
             let ball = makeBall(texture: Self.whiteTexture)
             ball.name = "ball\(id)"
             if offsets.isEmpty {
                 // Preserve the original spiral in rounds without safehouses.
                 let angle = CGFloat(id) * .pi * (3 - sqrt(CGFloat(5)))
-                let radius = reach * sqrt(CGFloat(id + 6) / CGFloat(infection.seed + 5))
+                let radius = reach * sqrt(CGFloat(id + 6) / CGFloat(targetCount + 5))
                 ball.position = CGPoint(x: C.center.x + radius * cos(angle), y: C.center.y + radius * sin(angle))
             } else {
                 ball.position = CGPoint(x: C.center.x + offsets[id].x, y: C.center.y + offsets[id].y)
             }
             ball.physicsBody?.isDynamic = false
-            ball.physicsBody?.contactTestBitMask = PhysicsCategory.ball
+            ball.physicsBody?.contactTestBitMask = model.mode == .infection ? PhysicsCategory.ball : 0
             addChild(ball)
             balls[id] = ball
         }
-        nextID = infection.seed
+        nextID = targetCount
     }
 
     private func launchInfection() {
         infection.start()
         lastInfectionTime = -Double.infinity
         nextZombieTime = .random(in: 3...8)
-        for (id, ball) in balls where id != infection.seed {
+        startMovingTargets(except: infection.seed)
+        model?.infectedCount = 1
+        model?.contagiousCount = 1
+    }
+
+    private func startMovingTargets(except seed: Int) {
+        for (id, ball) in balls where id != seed {
             let angle = CGFloat.random(in: 0..<(2 * .pi))
             ball.physicsBody?.isDynamic = true
             ball.physicsBody?.velocity = constantSpeedVelocity(CGVector(dx: cos(angle), dy: sin(angle)))
         }
-        model?.infectedCount = 1
-        model?.contagiousCount = 1
     }
 
     private func spreadInfection(_ contact: SKPhysicsContact) {
@@ -673,8 +696,8 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         if model?.mode == .colorWars {
             ball = makeBall(texture: Self.warTextures[WarTeam.team(forBall: id)]!)
             ball.physicsBody?.contactTestBitMask = 0
-        } else if model?.mode == .infection {
-            ball = makeBall(texture: Self.contagiousTexture)
+        } else if model?.mode == .infection || model?.mode == .chainReaction {
+            ball = makeBall(texture: model?.mode == .chainReaction ? Self.chainTexture : Self.contagiousTexture)
             ball.physicsBody?.contactTestBitMask = PhysicsCategory.ball
         } else if id == 0 {
             // A level or mode change can reuse a scene with identical physics.
@@ -694,6 +717,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         if !UIAccessibility.isReduceMotionEnabled {
             let color: UIColor = switch model?.mode {
             case .colorWars: WarTeam.team(forBall: id).color
+            case .chainReaction: .systemOrange
             case .infection: Self.contagiousColor
             case .survival: C.survivalBallColor(level: model?.survivalLevel ?? 1)
             default: C.survivorPalette[id % paletteCount]
@@ -839,7 +863,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             return warBoard.allowsPinkLaunch(at: p, radius: config.ballRadius)
                 && balls.values.allSatisfy { hypot(p.x - $0.position.x, p.y - $0.position.y) > 2 * config.ballRadius }
         }
-        if model?.mode == .infection {
+        if model?.mode == .infection || model?.mode == .chainReaction {
             let dx = p.x - C.center.x, dy = p.y - C.center.y
             guard shelters.outside(CGPoint(x: dx, y: dy), clearance: config.ballRadius) else { return false }
             if arenaType == .hexagon {
@@ -938,6 +962,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private var launchGuideColor: UIColor {
         guard valid(launchGuide.position) else { return .systemRed }
         if warBoard != nil { return WarTeam.pink.color }
+        if model?.mode == .chainReaction { return .systemOrange }
         return model?.mode == .infection ? Self.contagiousColor : .white
     }
 
@@ -1057,6 +1082,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         beginRun()
     }
     private func beginRun() {
+        if model?.mode == .chainReaction {
+            chainSeed = nextID - 1
+            startMovingTargets(except: nextID - 1)
+        }
         if model?.mode == .infection { launchInfection() }
         elapsed = 0
         accumulatedActiveTime = 0
@@ -1299,6 +1328,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         if arenaType == .piston { positionPiston(face: raisedFace) }
         lastWhooshImpact = nil
         particleLayer.removeAllChildren()
+        waves.removeAll()
+        chainSeed = nil
+        chainContact = nil
+        if model?.mode == .chainReaction { model?.chainScore = ChainScore() }
         model?.infectedCount = 0
         model?.contagiousCount = 0
         if let warBoard {
@@ -1559,6 +1592,18 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 aimedWarBall = nil
             }
             warBoard.queueHit(contact)
+            return
+        }
+        if model?.mode == .chainReaction {
+            if let seed = chainSeed, chainContact == nil,
+               contact.bodyA.categoryBitMask == PhysicsCategory.ball,
+               contact.bodyB.categoryBitMask == PhysicsCategory.ball,
+               let projectile = balls[seed] {
+                let a = contact.bodyA.node, b = contact.bodyB.node
+                if a === projectile || b === projectile {
+                    chainContact = (a === projectile ? b : a)?.name.flatMap { Int($0.dropFirst(4)) }
+                }
+            }
             return
         }
         if model?.mode == .infection {
@@ -1830,6 +1875,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
                 }
             }
         }
+        if let model, mode == .chainReaction {
+            updateChain(model)
+            return
+        }
         let ids=pending.sorted(); pending.removeAll()
         guard !ids.isEmpty else { return }
         elapsed = runTime()
@@ -1906,6 +1955,98 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             logger.debug("Crush processing: \(crushCost, format: .fixed(precision: 1)) ms; first: \(isFirstCrush); balls: \(self.balls.count)")
         }
         #endif
+    }
+}
+
+// MARK: - Chain Reaction
+
+private struct Shockwave {
+    let node: SKShapeNode
+    let start: TimeInterval
+
+    init(at point: CGPoint, time: TimeInterval, color: UIColor, radius: CGFloat) {
+        start = time
+        node = SKShapeNode(circleOfRadius: radius)
+        node.position = point
+        node.strokeColor = color
+        node.fillColor = color.withAlphaComponent(0.14)
+        node.glowWidth = 1.5
+        node.lineWidth = 2
+        node.setScale(0.1)
+    }
+
+    // The visible disc and the collision area expand and recede together.
+    func update(at time: TimeInterval, duration: TimeInterval) -> Bool {
+        let age = (time - start) / duration
+        guard age < 1 else { node.removeFromParent(); return false }
+        let fade = min(1, (1 - age) / 0.3)
+        node.setScale(CGFloat(min(0.1 + age * 1.5, fade)))
+        node.alpha = CGFloat(fade)
+        return true
+    }
+}
+
+private extension ArenaScene {
+    func removeChainBall(_ id: Int) {
+        balls.removeValue(forKey: id)?.removeFromParent()
+        #if !SURVIVAL_BENCHMARK
+        trails.removeValue(forKey: id)?.reset()
+        #endif
+    }
+
+    func updateChain(_ model: GameModel) {
+        let settings = model.chainSettings
+        if let seed = chainSeed {
+            // Expire a missed shot even when the last target never crosses its path.
+            guard chainContact != nil || elapsed >= 5 else { return }
+            removeChainBall(seed)
+            chainSeed = nil
+        }
+
+        waves.removeAll { !$0.update(at: elapsed, duration: settings.duration) }
+        var hits = [Int]()
+        for (id, ball) in balls {
+            if id == chainContact || waves.contains(where: { wave in
+                let dx = ball.position.x - wave.node.position.x
+                let dy = ball.position.y - wave.node.position.y
+                let reach = config.ballRadius + CGFloat(settings.radius) * wave.node.xScale
+                return dx * dx + dy * dy <= reach * reach
+            }) {
+                hits.append(id)
+            }
+        }
+        chainContact = nil
+
+        if !hits.isEmpty {
+            var score = model.chainScore
+            for id in hits.sorted() {
+                guard let point = balls[id]?.position else { continue }
+                removeChainBall(id)
+                score.hit(total: settings.count)
+                let color: UIColor
+                switch score.destroyed {
+                case 1...9: color = .systemBlue
+                case 10...24: color = .systemPurple
+                case 25...49: color = .systemPink
+                default: color = .systemOrange
+                }
+                let wave = Shockwave(at: point, time: elapsed, color: color, radius: CGFloat(settings.radius))
+                particleLayer.addChild(wave.node)
+                waves.append(wave)
+            }
+            model.chainScore = score
+            model.balls = balls.count
+            // Play one rising tone per physics step, even when several discs overlap.
+            if soundEnabled, !chainTones.isEmpty {
+                let progress = Double(score.destroyed - 1) / Double(settings.count - 1)
+                let index = Int((sqrt(progress) * Double(chainTones.count - 1)).rounded())
+                chainTones[index].play(restart: true)
+                if score.cleared { chainBass.play() }
+            }
+        }
+        guard waves.isEmpty else { return }
+        model.balls = balls.count
+        finishTimedRun(at: elapsed)
     }
 }
 
@@ -2026,7 +2167,7 @@ private final class GameSoundPlayer {
         return Self.waveData(mix, sampleRate: sampleRate)
     }
 
-    func prepareNote(index: Int, in group: DispatchGroup) {
+    func prepareNote(index: Int, decay: Double = 12, drop: Double = 0, in group: DispatchGroup) {
         queue.async(group: group) { [weak self] in
             guard let self else { return }
             let rate = 44100
@@ -2034,8 +2175,10 @@ private final class GameSoundPlayer {
             var samples = [Float]()
             for frame in 0..<(rate / 2) {
                 let t = Double(frame) / Double(rate)
-                let phase = 2 * Double.pi * frequency * t
-                let envelope = min(1, t * 200) * exp(-12 * t)
+                // Integrate a brief downward frequency sweep for the arena-clear impact.
+                let cycles = drop == 0 ? 0 : drop * 0.025 * (1 - exp(-t / 0.025))
+                let phase = 2 * Double.pi * (frequency * t + cycles)
+                let envelope = min(1, t * 200) * exp(-decay * t)
                 samples.append(Float(envelope * (sin(phase) + 0.2 * sin(2 * phase))))
             }
             let data = Self.waveData(samples, sampleRate: rate)

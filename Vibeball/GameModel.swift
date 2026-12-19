@@ -29,6 +29,43 @@ struct NoteSettings: Equatable {
     }
 }
 
+struct ChainSettings: Codable, Equatable {
+    var count = 80
+    var speed = 95
+    var radius = 38
+    static let durationRange = 1.0...3.0
+    var duration = 1.0
+
+    static func load() -> Self {
+        guard let data = UserDefaults.standard.data(forKey: "chainSettings"),
+              var saved = try? JSONDecoder().decode(Self.self, from: data),
+              (10...150).contains(saved.count), (20...200).contains(saved.speed),
+              (15...80).contains(saved.radius) else { return Self() }
+        saved.duration = min(durationRange.upperBound, max(durationRange.lowerBound, saved.duration))
+        return saved
+    }
+}
+
+struct ChainScore {
+    private(set) var destroyed = 0
+    private(set) var cleared = false
+
+    var multiplier: Int {
+        if cleared { return 10 }
+        if destroyed >= 50 { return 5 }
+        if destroyed >= 25 { return 3 }
+        if destroyed >= 10 { return 2 }
+        return 1
+    }
+
+    var points: Int { destroyed * multiplier }
+
+    mutating func hit(total: Int) {
+        destroyed += 1
+        cleared = destroyed == total
+    }
+}
+
 struct InfectionSettings: Codable, Equatable {
     // Cap the spiral before neighboring balls start to overlap.
     static let countRange = 1...150
@@ -197,6 +234,7 @@ final class GameModel: ObservableObject {
         case lastBallStanding = "Last Ball Standing"
         case infection = "Infection"
         case colorWars = "Color Wars"
+        case chainReaction = "Chain Reaction"
 
         var supportsCustomization: Bool { self != .survival }
     }
@@ -227,6 +265,7 @@ final class GameModel: ObservableObject {
     static let noteBallLimit = 32
     static let noteRange = 1...64
     var arenaType: Arena {
+        if mode == .chainReaction { return .circle }
         if mode == .colorWars { return .square }
         if mode == .infection { return infectionArena }
         if mode == .notes { return noteArena }
@@ -243,7 +282,19 @@ final class GameModel: ObservableObject {
         didSet { UserDefaults.standard.set(try? JSONEncoder().encode(warSettings), forKey: "colorWarsSettings") }
     }
 
+    @Published var chainScore = ChainScore()
+    @Published var chainSettings = ChainSettings.load() {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(chainSettings), forKey: "chainSettings") }
+    }
+
     var arenaConfiguration: GameConfiguration {
+        if mode == .chainReaction {
+            var arena = GameConfiguration.defaults
+            arena.maximumBalls = chainSettings.count + 1
+            arena.ballRadius = 6
+            arena.zeroGravityLaunchSpeed = CGFloat(chainSettings.speed)
+            return arena
+        }
         if mode == .colorWars {
             var arena = GameConfiguration.defaults
             arena.maximumBalls = 2 * warSettings.ballsPerTeam
