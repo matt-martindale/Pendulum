@@ -144,6 +144,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         ($0, makeBallTexture(color: $0.color))
     })
     private var infection = InfectionRun()
+    private let infectionSounds = ["Infection", "InfectionLow", "InfectionHigh"].map {
+        GameSoundPlayer(resource: $0, volume: 0.36)
+    }
+    private var zombieSounds: [GameSoundPlayer] = []
+    private var nextZombieTime: TimeInterval = 0
     private static let contagiousColor = UIColor(red: 0.26, green: 1, blue: 0.34, alpha: 1)
     private static let whiteTexture = makeBallTexture(color: .white)
     private static let contagiousTexture = makeBallTexture(color: contagiousColor)
@@ -240,6 +245,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
             crushAudio.prepare(in: audio)
         } else {
             for sound in [crushAudio, hammerAudio, whooshAudio] { sound.prepare(in: audio) }
+        }
+        if model?.mode == .infection {
+            for sound in infectionSounds { sound.prepare(in: audio) }
+            zombieSounds = (1...5).map { GameSoundPlayer(resource: "Zombie\($0)", volume: 0.35) }
+            for sound in zombieSounds { sound.prepare(in: audio) }
         }
         // Audio is optional. A stalled or failed player must never block the arena.
         audio.notify(queue: .main) { [weak self] in
@@ -583,6 +593,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
 
     private func launchInfection() {
         infection.start()
+        nextZombieTime = .random(in: 3...8)
         for (id, ball) in balls where id != infection.seed {
             let angle = CGFloat.random(in: 0..<(2 * .pi))
             ball.physicsBody?.isDynamic = true
@@ -598,6 +609,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
               let first = contact.bodyA.node?.name, let second = contact.bodyB.node?.name,
               let a = Int(first.dropFirst(4)), let b = Int(second.dropFirst(4)),
               let target = infection.contact(a, b, at: elapsed), let ball = balls[target] else { return }
+        if soundEnabled {
+            // Keep the original pitch for three out of five infections on average.
+            let pitch = [0, 0, 0, 1, 2].randomElement() ?? 0
+            infectionSounds[pitch].play(restart: true)
+        }
         ball.texture = Self.contagiousTexture
         #if !SURVIVAL_BENCHMARK
         if !UIAccessibility.isReduceMotionEnabled {
@@ -615,7 +631,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
         if model.infectedCount != infection.count {
             model.infectedCount = infection.count
-            if soundEnabled { crushAudio.play() }
+        }
+        if !infection.finished, elapsed >= nextZombieTime {
+            nextZombieTime = elapsed + .random(in: 3...8)
+            if soundEnabled { zombieSounds.randomElement()?.play() }
         }
         if model.contagiousCount != infection.contagious { model.contagiousCount = infection.contagious }
         if infection.finished {
