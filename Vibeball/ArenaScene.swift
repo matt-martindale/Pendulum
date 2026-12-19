@@ -1331,7 +1331,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         waves.removeAll()
         chainSeed = nil
         chainContact = nil
-        if model?.mode == .chainReaction { model?.chainScore = ChainScore() }
+        if model?.mode == .chainReaction { model?.chainTargetsCleared = 0 }
         model?.infectedCount = 0
         model?.contagiousCount = 0
         if let warBoard {
@@ -2018,13 +2018,11 @@ private extension ArenaScene {
         chainContact = nil
 
         if !hits.isEmpty {
-            var score = model.chainScore
             for id in hits.sorted() {
                 guard let point = balls[id]?.position else { continue }
                 removeChainBall(id)
-                score.hit(total: settings.count)
                 let color: UIColor
-                switch score.destroyed {
+                switch settings.count - balls.count {
                 case 1...9: color = .systemBlue
                 case 10...24: color = .systemPurple
                 case 25...49: color = .systemPink
@@ -2034,14 +2032,14 @@ private extension ArenaScene {
                 particleLayer.addChild(wave.node)
                 waves.append(wave)
             }
-            model.chainScore = score
+            model.chainTargetsCleared = settings.count - balls.count
             model.balls = balls.count
             // Play one rising tone per physics step, even when several discs overlap.
             if soundEnabled, !chainTones.isEmpty {
-                let progress = Double(score.destroyed - 1) / Double(settings.count - 1)
+                let progress = Double(model.chainTargetsCleared - 1) / Double(settings.count - 1)
                 let index = Int((sqrt(progress) * Double(chainTones.count - 1)).rounded())
                 chainTones[index].play(restart: true)
-                if score.cleared { chainBass.play() }
+                if model.chainTargetsLeft == 0 { chainBass.play() }
             }
         }
         guard waves.isEmpty else { return }

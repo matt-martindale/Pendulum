@@ -37,4 +37,4 @@ swiftc -D SURVIVAL_BENCHMARK Vibeball/{GameConfiguration,GameModel,ColorWars,Sur
 /private/tmp/VibeChainCheck
 ```
 
-Checks cover multipliers, migration of saved settings and the full-clear bonus. With Metal available, 15 rounds exercise default play, dense arena clears, single-launch rounds, pause, resume, settings persistence and reset.
+Checks cover default settings, the speed range, target counts and full clears. With Metal available, 15 rounds exercise default play, dense arena clears, single-launch rounds, pause, resume, settings persistence and reset.

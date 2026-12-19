@@ -30,39 +30,23 @@ struct NoteSettings: Equatable {
 }
 
 struct ChainSettings: Codable, Equatable {
-    var count = 80
-    var speed = 95
-    var radius = 38
-    static let durationRange = 1.0...3.0
-    var duration = 1.0
+    static let countRange = 10...150
+    static let speedRange = 10...160
+    static let radiusRange = 15...80
+    static let durationRange = 1.0...5.0
+    static let durationStep = 0.1
+
+    var count = 100
+    var speed = 25
+    var radius = 35
+    var duration = 3.5
 
     static func load() -> Self {
         guard let data = UserDefaults.standard.data(forKey: "chainSettings"),
-              var saved = try? JSONDecoder().decode(Self.self, from: data),
-              (10...150).contains(saved.count), (20...200).contains(saved.speed),
-              (15...80).contains(saved.radius) else { return Self() }
-        saved.duration = min(durationRange.upperBound, max(durationRange.lowerBound, saved.duration))
+              let saved = try? JSONDecoder().decode(Self.self, from: data),
+              countRange.contains(saved.count), speedRange.contains(saved.speed),
+              radiusRange.contains(saved.radius), durationRange.contains(saved.duration) else { return Self() }
         return saved
-    }
-}
-
-struct ChainScore {
-    private(set) var destroyed = 0
-    private(set) var cleared = false
-
-    var multiplier: Int {
-        if cleared { return 10 }
-        if destroyed >= 50 { return 5 }
-        if destroyed >= 25 { return 3 }
-        if destroyed >= 10 { return 2 }
-        return 1
-    }
-
-    var points: Int { destroyed * multiplier }
-
-    mutating func hit(total: Int) {
-        destroyed += 1
-        cleared = destroyed == total
     }
 }
 
@@ -282,7 +266,9 @@ final class GameModel: ObservableObject {
         didSet { UserDefaults.standard.set(try? JSONEncoder().encode(warSettings), forKey: "colorWarsSettings") }
     }
 
-    @Published var chainScore = ChainScore()
+    @Published var chainTargetsCleared = 0
+    var chainTargetsLeft: Int { chainSettings.count - chainTargetsCleared }
+    var chainProgress: Double { Double(chainTargetsCleared) / Double(chainSettings.count) }
     @Published var chainSettings = ChainSettings.load() {
         didSet { UserDefaults.standard.set(try? JSONEncoder().encode(chainSettings), forKey: "chainSettings") }
     }

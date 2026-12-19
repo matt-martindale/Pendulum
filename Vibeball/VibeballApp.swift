@@ -251,7 +251,7 @@ private struct GameStats: View {
     private var meter: (title: String, fraction: Double, tint: Color) {
         switch model.mode {
         case .chainReaction:
-            return ("Targets cleared", Double(model.chainScore.destroyed) / Double(model.chainSettings.count), .orange)
+            return ("Targets cleared", model.chainProgress, .orange)
         case .colorWars:
             return ("Your targets cleared", Double(model.warScore[.pink]) / Double(WarScore.targetCount), WarTeam.pink.tint)
         case .infection:
@@ -273,9 +273,9 @@ private struct GameStats: View {
             HStack(alignment: .top, spacing: 8) {
                 switch model.mode {
                 case .chainReaction:
-                    metric("Score", "\(model.chainScore.points)").foregroundStyle(.orange)
-                    metric("Multiplier", "\(model.chainScore.multiplier)×")
-                    metric("Cleared", "\(model.chainScore.destroyed)/\(model.chainSettings.count)")
+                    metric("Cleared", "\(model.chainTargetsCleared)/\(model.chainSettings.count)").foregroundStyle(.orange)
+                    metric("Remaining", "\(model.chainTargetsLeft)")
+                    metric("Time", GameModel.format(model.elapsed))
                 case .colorWars:
                     metric("Cyan", "\(model.warScore[.cyan])/\(WarScore.targetCount)").foregroundStyle(WarTeam.cyan.tint)
                     metric("Time", GameModel.format(model.elapsed))
@@ -417,16 +417,19 @@ struct ContentView: View {
                 RunTimer(clock: model.clock)
                 switch model.mode {
                 case .chainReaction:
-                    Text(model.phase == .ready
-                         ? "Clear all \(model.chainSettings.count) targets"
-                         : "Chain \(model.chainScore.destroyed)   ·   \(model.chainScore.multiplier)×")
+                    Text("Clear all \(model.chainSettings.count) targets")
                         .font(.headline.monospacedDigit()).foregroundStyle(.orange)
                 case .colorWars:
-                    Text("You’re Pink · Clear the pink targets on the left")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(WarTeam.pink.tint)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 12)
+                    VStack {
+                        Text("You're Pink")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(WarTeam.pink.tint)
+                            .multilineTextAlignment(.center)
+                        Text("Clear the pink targets on the left")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(WarTeam.pink.tint)
+                            .multilineTextAlignment(.center)
+                    }
                 case .infection:
                     if model.phase == .ready {
                         Text("Infect all \(model.infectionSettings.total) balls").font(.headline)
@@ -484,8 +487,9 @@ struct ContentView: View {
                 customizePhysicsButton
                     .opacity(model.phase == .ready || model.phase == .running ? 1 : 0)
                 if model.mode == .chainReaction {
-                    Text("\(model.chainScore.points) PTS")
-                        .font(.system(size: 32, weight: .black, design: .rounded)).monospacedDigit()
+                    Text("\(model.chainTargetsCleared) / \(model.chainSettings.count) cleared")
+                        .font(.system(.title2, design: .rounded, weight: .bold)).monospacedDigit()
+                        .padding(.vertical, 6)
                 } else if model.mode == .colorWars {
                     ColorWarsScoreboard(score: model.warScore)
                 } else if model.mode == .survival {
@@ -718,7 +722,7 @@ struct ContentView: View {
 
     @ViewBuilder private var progress: some View {
         switch model.mode {
-        case .chainReaction: ProgressView(value: Double(model.chainScore.destroyed) / Double(model.chainSettings.count))
+        case .chainReaction: ProgressView(value: model.chainProgress)
         case .colorWars: EmptyView()
         case .infection: ProgressView(value: Double(model.infectedCount) / Double(model.infectionSettings.total))
         case .notes: ProgressView(value: Double(model.litNotes) / Double(model.noteCount))
@@ -1091,9 +1095,9 @@ struct ContentView: View {
     private var resultHeading: (title: String, icon: String, tint: Color) {
         switch model.mode {
         case .chainReaction:
-            return model.chainScore.cleared
-                ? ("Arena cleared!", "sparkles", .orange)
-                : ("Chain ended", "flag.checkered", .orange)
+            return model.chainTargetsLeft == 0
+                ? ("All targets cleared!", "sparkles", .orange)
+                : ("\(model.chainTargetsLeft) \(model.chainTargetsLeft == 1 ? "target" : "targets") left", "flag.checkered", .orange)
         case .colorWars:
             return model.warScore.winner == .pink
                 ? ("You won!", "trophy.fill", WarTeam.pink.tint)
@@ -1123,7 +1127,7 @@ struct ContentView: View {
 
     private var resultHeader: some View {
         let heading = resultHeading
-        let celebrate = (model.mode == .chainReaction && model.chainScore.cleared) || (model.mode == .colorWars && model.warScore.winner == .pink) || model.mode == .notes || (model.mode == .infection && model.infectedCount == model.infectionSettings.total) || (model.mode == .lastBallStanding &&
+        let celebrate = (model.mode == .chainReaction && model.chainTargetsLeft == 0) || (model.mode == .colorWars && model.warScore.winner == .pink) || model.mode == .notes || (model.mode == .infection && model.infectedCount == model.infectionSettings.total) || (model.mode == .lastBallStanding &&
             model.survivingColor != nil && model.survivingColor == model.survivorPick)
         return VStack(spacing: 6) {
             ZStack {
@@ -1325,27 +1329,26 @@ private struct ChainSettingsView: View {
         _draft = State(initialValue: model.chainSettings)
     }
 
-    private func slider(_ value: Binding<Int>) -> Binding<Double> {
-        Binding(get: { Double(value.wrappedValue) }, set: { value.wrappedValue = Int($0.rounded()) })
+    private func integerSlider(_ title: String, _ value: Binding<Int>, _ range: ClosedRange<Int>,
+                               step: Double, unit: String = "") -> some View {
+        let binding = Binding(get: { Double(value.wrappedValue) }, set: { value.wrappedValue = Int($0.rounded()) })
+        return control(title, binding, Double(range.lowerBound)...Double(range.upperBound), step: step, unit: unit)
     }
 
     var body: some View {
         NavigationStack {
             Form {
+                Section("Chain Reaction") {
+                    integerSlider("Targets", $draft.count, ChainSettings.countRange, step: 5)
+                    integerSlider("Ball speed", $draft.speed, ChainSettings.speedRange, step: 5, unit: "pt/s")
+                }
                 Section {
-                    control("Targets", slider($draft.count), 10...150, step: 5, unit: "")
-                    control("Ball speed", slider($draft.speed), 20...200, step: 5, unit: "pt/s")
+                    integerSlider("Radius", $draft.radius, ChainSettings.radiusRange, step: 1, unit: "pt")
+                    control("Duration", $draft.duration, ChainSettings.durationRange, step: ChainSettings.durationStep, unit: "s")
                 } header: {
-                    Text("Chain Reaction")
+                    Text("Shockwaves")
                 } footer: {
-                    Text("Hit a white ball within five seconds to start a chain.")
-                }
-                Section("Shockwaves") {
-                    control("Radius", slider($draft.radius), 15...80, step: 1, unit: "pt")
-                    control("Duration", $draft.duration, ChainSettings.durationRange, step: 0.05, unit: "s")
-                }
-                Section("Scoring") {
-                    Text("Each chain earns one point per ball. The whole chain doubles at 10 balls, triples at 25 and earns 5× at 50. Clear the arena for 10×.")
+                    Text("Hit a white ball within five seconds to start a chain and clear every target.")
                 }
                 Button("Restore defaults") { draft = ChainSettings() }
             }
@@ -1364,7 +1367,7 @@ private struct ChainSettingsView: View {
                 Button("Restart", role: .destructive) { onApply(draft) }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Changing these settings clears the current score and resets the arena.")
+                Text("Changing these settings resets the arena and restores all targets.")
             }
         }
     }
@@ -1394,8 +1397,6 @@ private struct InfectionSettingsView: View {
                         .accessibilityLabel("Uninfected balls")
                 } header: {
                     Text("Infection")
-                } footer: {
-                    Text("Your green ball brings the total to \(draft.total).")
                 }
                 Section {
                     Stepper(value: $draft.safehouses, in: InfectionSettings.safehouseRange) {
