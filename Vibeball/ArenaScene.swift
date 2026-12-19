@@ -139,6 +139,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     private let launchDeadZone: CGFloat = 6
     private var balls: [Int: SKSpriteNode] = [:]
     private var warBoard: ColorWarsBoard?
+    private let brickTapAudio = GameSoundPlayer(resource: "BrickTap", volume: 0.12)
+    private let brickAudio = GameSoundPlayer(resource: "BrickBreak", volume: 0.30)
+    private let targetAudio = GameSoundPlayer(resource: "TargetBreak", volume: 0.52)
     private weak var aimedWarBall: SKPhysicsBody?
     private static let warTextures = Dictionary(uniqueKeysWithValues: WarTeam.allCases.map {
         ($0, makeBallTexture(color: $0.color))
@@ -235,7 +238,11 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         default: Self.ballTextures
         }
         SKTexture.preload(textures) { [preparation] in preparation.leave() }
-        if let model, model.mode == .notes {
+        if model?.mode == .colorWars {
+            brickTapAudio.prepare(in: audio)
+            brickAudio.prepare(in: audio)
+            targetAudio.prepare(in: audio)
+        } else if let model, model.mode == .notes {
             crusher = SpinningCrusher(center: C.center, scale: CGFloat(model.noteSettings.sizePercent / 100), baseGlow: 5)
             updateCrusherSpeed(model.noteSettings.speedPercent)
             crushAudio.prepare(in: audio)
@@ -256,6 +263,10 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         // Audio is optional. A stalled or failed player must never block the arena.
         audio.notify(queue: .main) { [weak self] in
             guard let self else { return }
+            if warBoard != nil {
+                audioReady = brickTapAudio.isPrepared || brickAudio.isPrepared || targetAudio.isPrepared
+                return
+            }
             let effectsReady = border?.ready ?? (arenaType == .vortex ? humAudio.isPrepared : (hammerAudio.isPrepared && whooshAudio.isPrepared))
             audioReady = crushAudio.isPrepared && effectsReady
             if audioReady { updateHum() }
@@ -977,12 +988,18 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
     }
 
     private func updateColorWars(_ board: ColorWarsBoard) {
-        var shattered = 0
-        board.resolveHits { point, team in
-            shattered += 1
+        var brokeCenter = false
+        var brokeTarget = false
+        var paintedWhite = false
+        board.resolveHits(onFirstPaint: { paintedWhite = true }) { point, team, brick in
+            if case .target = brick { brokeTarget = true } else { brokeCenter = true }
             emitParticles(at: point, color: team.color, direction: .pi / 2, count: 8)
         }
-        if shattered > 0 && soundEnabled { crushAudio.play(count: shattered) }
+        if soundEnabled {
+            if paintedWhite { brickTapAudio.play(restart: true) }
+            if brokeCenter { brickAudio.play(restart: true) }
+            if brokeTarget { targetAudio.play(restart: true) }
+        }
         if model?.warScore != board.score { model?.warScore = board.score }
         if board.score.winner != nil {
             finishTimedRun(at: runTime())

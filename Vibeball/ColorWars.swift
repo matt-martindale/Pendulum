@@ -177,18 +177,20 @@ final class ColorWarsBoard {
     }
 
     // Process in contact order, outside SpriteKit's locked physics step.
-    func resolveHits(onBreak: (CGPoint, WarTeam) -> Void) {
+    func resolveHits(onFirstPaint: () -> Void, onBreak: (CGPoint, WarTeam, WarBrick) -> Void) {
         for (node, team) in pending {
-            guard var brick = bricks[node] else { continue }
+            guard let original = bricks[node] else { continue }
+            var brick = original
             switch brick.hit(by: team, score: &score) {
             case .blocked: break
             case .painted:
                 bricks[node] = brick
                 node.fillColor = team.color
+                if case .center(nil) = original { onFirstPaint() }
             case .shattered:
                 bricks[node] = nil
                 node.removeFromParent()
-                onBreak(node.position, team)
+                onBreak(node.position, team, original)
             }
         }
         pending.removeAll(keepingCapacity: true)

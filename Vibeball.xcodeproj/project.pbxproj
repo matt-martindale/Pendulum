@@ -22,6 +22,9 @@
 		C811840730D5FDD70094CC48 /* Zombie4.wav in Resources */ = {isa = PBXBuildFile; fileRef = C811840230D5FDD70094CC48 /* Zombie4.wav */; };
 		C811840830D5FDD70094CC48 /* Zombie5.wav in Resources */ = {isa = PBXBuildFile; fileRef = C811840330D5FDD70094CC48 /* Zombie5.wav */; };
 		A114CD03FE102090FFFFFF02 /* Infection.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF01 /* Infection.wav */; };
+		A114CD03FE102090FFFFFF32 /* BrickBreak.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF31 /* BrickBreak.wav */; };
+		A114CD03FE102090FFFFFF52 /* BrickTap.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF51 /* BrickTap.wav */; };
+		A114CD03FE102090FFFFFF42 /* TargetBreak.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF41 /* TargetBreak.wav */; };
 		A114CD03FE102090FFFFFF12 /* InfectionLow.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF11 /* InfectionLow.wav */; };
 		A114CD03FE102090FFFFFF22 /* InfectionHigh.wav in Resources */ = {isa = PBXBuildFile; fileRef = A114CD03FE102090FFFFFF21 /* InfectionHigh.wav */; };
 		C8A5DD6830CE61F900168A85 /* electric-hum.wav in Resources */ = {isa = PBXBuildFile; fileRef = C8A5DD6730CE61F900168A85 /* electric-hum.wav */; };
@@ -46,6 +49,9 @@
 		C811840230D5FDD70094CC48 /* Zombie4.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Zombie4.wav; sourceTree = "<group>"; };
 		C811840330D5FDD70094CC48 /* Zombie5.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Zombie5.wav; sourceTree = "<group>"; };
 		A114CD03FE102090FFFFFF01 /* Infection.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Infection.wav; sourceTree = "<group>"; };
+		A114CD03FE102090FFFFFF31 /* BrickBreak.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = BrickBreak.wav; sourceTree = "<group>"; };
+		A114CD03FE102090FFFFFF51 /* BrickTap.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = BrickTap.wav; sourceTree = "<group>"; };
+		A114CD03FE102090FFFFFF41 /* TargetBreak.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = TargetBreak.wav; sourceTree = "<group>"; };
 		A114CD03FE102090FFFFFF11 /* InfectionLow.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = InfectionLow.wav; sourceTree = "<group>"; };
 		A114CD03FE102090FFFFFF21 /* InfectionHigh.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = InfectionHigh.wav; sourceTree = "<group>"; };
 		C8A5DD6730CE61F900168A85 /* electric-hum.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "electric-hum.wav"; sourceTree = "<group>"; };
@@ -94,6 +100,9 @@
 				C811840230D5FDD70094CC48 /* Zombie4.wav */,
 				C811840330D5FDD70094CC48 /* Zombie5.wav */,
 				A114CD03FE102090FFFFFF01 /* Infection.wav */,
+				A114CD03FE102090FFFFFF31 /* BrickBreak.wav */,
+				A114CD03FE102090FFFFFF51 /* BrickTap.wav */,
+				A114CD03FE102090FFFFFF41 /* TargetBreak.wav */,
 				A114CD03FE102090FFFFFF11 /* InfectionLow.wav */,
 				A114CD03FE102090FFFFFF21 /* InfectionHigh.wav */,
 			);
@@ -173,6 +182,9 @@
 				C811840530D5FDD70094CC48 /* Zombie2.wav in Resources */,
 				C811840630D5FDD70094CC48 /* Zombie1.wav in Resources */,
 				A114CD03FE102090FFFFFF02 /* Infection.wav in Resources */,
+				A114CD03FE102090FFFFFF32 /* BrickBreak.wav in Resources */,
+				A114CD03FE102090FFFFFF52 /* BrickTap.wav in Resources */,
+				A114CD03FE102090FFFFFF42 /* TargetBreak.wav in Resources */,
 				A114CD03FE102090FFFFFF12 /* InfectionLow.wav in Resources */,
 				A114CD03FE102090FFFFFF22 /* InfectionHigh.wav in Resources */,
 				C811840730D5FDD70094CC48 /* Zombie4.wav in Resources */,
