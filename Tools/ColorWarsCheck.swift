@@ -32,6 +32,13 @@ enum ColorWarsCheck {
             precondition(score[.pink] == i && score[.cyan] == 0)
             precondition(score.winner == (i == WarScore.targetCount ? .pink : nil))
         }
+        precondition(score.playerWon)
+        var loss = WarScore()
+        for _ in 1...WarScore.targetCount {
+            precondition(!loss.playerWon)
+            loss.score(for: .cyan)
+        }
+        precondition(loss.winner == .cyan && !loss.playerWon)
         print("Center wall, targets and win conditions passed")
         guard let device = MTLCreateSystemDefaultDevice() else { return }
         checkAim(device)

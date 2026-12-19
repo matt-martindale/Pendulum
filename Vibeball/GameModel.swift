@@ -3,8 +3,8 @@ import SwiftUI
 // Release switches. Set a mode to true to include it in the next build.
 struct GameCatalog {
     static let current = GameCatalog(
-        infection: false,
-        colorWars: false,
+        infection: true,
+        colorWars: true,
         shockwave: true
     )
 
@@ -173,6 +173,7 @@ enum Achievement: String, CaseIterable {
          againstAllOdds,
          perfectHarmony,
          outbreak,
+         colorChampion,
          shockwave,
          unstoppable
 
@@ -183,6 +184,7 @@ enum Achievement: String, CaseIterable {
         case .againstAllOdds: .lastBallStanding
         case .perfectHarmony: .notes
         case .outbreak: .infection
+        case .colorChampion: .colorWars
         case .shockwave: .shockwave
         }
     }
@@ -209,6 +211,7 @@ enum Achievement: String, CaseIterable {
         case .veteran: return ("Veteran", "Reach level 25 in Survival.")
         case .againstAllOdds: return ("Against All Odds", "Pick the winner in Last Ball Standing.")
         case .perfectHarmony: return ("Perfect Harmony", "Light all 64 Soundwave notes with one ball.")
+        case .colorChampion: return ("Color Champion", "Win a game of Color Wars.")
         case .shockwave: return ("Chain Reaction", "Clear every target in Shockwave using the default settings.")
         case .outbreak: return ("Outbreak", "Infect every ball in Infection using the default settings.")
         case .unstoppable: return ("Unstoppable", "Beat all 50 Survival levels.")

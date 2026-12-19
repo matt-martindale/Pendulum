@@ -24,6 +24,7 @@ enum CatalogCheck {
             precondition(catalog.achievements == Achievement.allCases.filter {
                 switch $0 {
                 case .outbreak: infection
+                case .colorChampion: wars
                 case .shockwave: shockwave
                 default: true
                 }

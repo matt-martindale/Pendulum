@@ -47,6 +47,7 @@ struct WarScore: Equatable {
     static let targetCount = 10
     private var destroyed: [WarTeam: Int] = [:]
     private(set) var winner: WarTeam?
+    var playerWon: Bool { winner == .pink }
 
     subscript(_ team: WarTeam) -> Int { destroyed[team, default: 0] }
 

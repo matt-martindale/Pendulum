@@ -1098,7 +1098,7 @@ struct ContentView: View {
                 ? ("All targets cleared!", "sparkles", .orange)
                 : ("\(model.chainTargetsLeft) \(model.chainTargetsLeft == 1 ? "target" : "targets") left", "flag.checkered", .orange)
         case .colorWars:
-            return model.warScore.winner == .pink
+            return model.warScore.playerWon
                 ? ("You won!", "trophy.fill", WarTeam.pink.tint)
                 : ("Cyan wins", "flag.checkered", WarTeam.cyan.tint)
         case .infection:
@@ -1126,7 +1126,7 @@ struct ContentView: View {
 
     private var resultHeader: some View {
         let heading = resultHeading
-        let celebrate = (model.mode == .shockwave && model.chainTargetsLeft == 0) || (model.mode == .colorWars && model.warScore.winner == .pink) || model.mode == .notes || (model.mode == .infection && model.infectedCount == model.infectionSettings.total) || (model.mode == .lastBallStanding &&
+        let celebrate = (model.mode == .shockwave && model.chainTargetsLeft == 0) || (model.mode == .colorWars && model.warScore.playerWon) || model.mode == .notes || (model.mode == .infection && model.infectedCount == model.infectionSettings.total) || (model.mode == .lastBallStanding &&
             model.survivingColor != nil && model.survivingColor == model.survivorPick)
         return VStack(spacing: 6) {
             ZStack {

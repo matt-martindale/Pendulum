@@ -1027,6 +1027,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         }
         if model?.warScore != board.score { model?.warScore = board.score }
         if board.score.winner != nil {
+            if board.score.playerWon { model?.unlock(.colorChampion) }
             finishTimedRun(at: runTime())
             return
         }
