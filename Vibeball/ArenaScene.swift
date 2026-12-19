@@ -144,7 +144,9 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
         ($0, makeBallTexture(color: $0.color))
     })
     private var infection = InfectionRun()
-    private let infectionSounds = ["Infection", "InfectionLow", "InfectionHigh"].map {
+    private var lastInfectionTime = -Double.infinity
+    private var infectionPitch = 0
+    private let infectionSounds = ["InfectionLow", "Infection", "InfectionHigh"].map {
         GameSoundPlayer(resource: $0, volume: 0.36)
     }
     private var zombieSounds: [GameSoundPlayer] = []
@@ -593,6 +595,7 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
 
     private func launchInfection() {
         infection.start()
+        lastInfectionTime = -Double.infinity
         nextZombieTime = .random(in: 3...8)
         for (id, ball) in balls where id != infection.seed {
             let angle = CGFloat.random(in: 0..<(2 * .pi))
@@ -610,9 +613,16 @@ final class ArenaScene: SKScene, SKPhysicsContactDelegate {
               let a = Int(first.dropFirst(4)), let b = Int(second.dropFirst(4)),
               let target = infection.contact(a, b, at: elapsed), let ball = balls[target] else { return }
         if soundEnabled {
-            // Keep the original pitch for three out of five infections on average.
-            let pitch = [0, 0, 0, 1, 2].randomElement() ?? 0
-            infectionSounds[pitch].play(restart: true)
+            // Climb the minor triad during a chain, then vary the top two notes.
+            if elapsed - lastInfectionTime > 0.65 {
+                infectionPitch = 0
+            } else if infectionPitch < infectionSounds.count - 1 {
+                infectionPitch += 1
+            } else {
+                infectionPitch = 1
+            }
+            lastInfectionTime = elapsed
+            infectionSounds[infectionPitch].play(restart: true)
         }
         ball.texture = Self.contagiousTexture
         #if !SURVIVAL_BENCHMARK
