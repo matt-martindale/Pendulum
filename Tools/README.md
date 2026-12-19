@@ -38,3 +38,14 @@ swiftc -D SURVIVAL_BENCHMARK Vibeball/{GameConfiguration,GameModel,ColorWars,Sur
 ```
 
 Checks cover default settings, the speed range, target counts and full clears. With Metal available, 15 rounds exercise default play, dense arena clears, single-launch rounds, pause, resume, settings persistence and reset.
+
+# Mode releases
+
+Set each switch in `GameCatalog.current` at the top of `Vibeball/GameModel.swift` before building a release. Hidden modes fall back to Sandbox on launch. Earned trophies stay saved while hidden. Assign new trophies to their mode in `Achievement.mode`.
+
+To check all eight combinations of modes, saved selections and trophy visibility, run the following on macOS.
+
+```sh
+swiftc -D SURVIVAL_BENCHMARK Vibeball/{GameConfiguration,GameModel,ColorWars,SurvivalLevel,ArenaScene}.swift Tools/CatalogCheck.swift -o /private/tmp/VibeCatalogCheck
+/private/tmp/VibeCatalogCheck
+```

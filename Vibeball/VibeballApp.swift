@@ -163,7 +163,7 @@ private struct AchievementToasts: View {
         .allowsHitTesting(false)
         .animation(.easeInOut(duration: 0.25), value: pending.first)
         .onChange(of: unlocked) { old, new in
-            pending += Achievement.allCases.filter { new.contains($0) && !old.contains($0) }
+            pending += GameCatalog.current.achievements.filter { new.contains($0) && !old.contains($0) }
         }
     }
 }
@@ -176,11 +176,11 @@ private struct AchievementsView: View {
         NavigationStack {
             List {
                 HStack(spacing: 14) {
-                    let complete = model.achievements.count == Achievement.allCases.count
+                    let complete = model.achievements.count == GameCatalog.current.achievements.count
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("\(model.achievements.count) of \(Achievement.allCases.count) unlocked")
+                        Text("\(model.achievements.count) of \(GameCatalog.current.achievements.count) unlocked")
                             .font(.headline)
-                        ProgressView(value: Double(model.achievements.count), total: Double(Achievement.allCases.count))
+                        ProgressView(value: Double(model.achievements.count), total: Double(GameCatalog.current.achievements.count))
                             .tint(complete ? Color.achievementGold : Color.pink)
                     }
                     Image(systemName: "trophy.fill")
@@ -196,7 +196,7 @@ private struct AchievementsView: View {
                         .accessibilityLabel(complete ? "Master trophy unlocked" : "Master trophy locked")
                 }
                 .padding(.vertical, 6)
-                ForEach(Achievement.allCases, id: \.self) { achievement in
+                ForEach(GameCatalog.current.achievements, id: \.self) { achievement in
                     let earned = model.achievements.contains(achievement)
                     let details = achievement.details
                     HStack(spacing: 14) {
@@ -373,7 +373,6 @@ struct ContentView: View {
     @State private var showSettings = false
     @State private var showPhysics = false
     @State private var showAchievements = false
-    @AppStorage("seenAchievementCount") private var seenAchievementCount = 0
     @State private var showSetup = false
     @State private var setupDetent: PresentationDetent = .large
     @State private var draftMode: GameModel.Mode = .arenaFill
@@ -395,16 +394,16 @@ struct ContentView: View {
             VStack(spacing: 8) {
                 HStack {
                     Button {
-                        seenAchievementCount = model.achievements.count
+                        model.markAchievementsSeen()
                         showAchievements = true
                     } label: {
-                        let hasNew = model.achievements.count > seenAchievementCount
+                        let hasNew = model.hasNewAchievements
                         Image(systemName: hasNew ? "trophy.fill" : "trophy")
                             .foregroundStyle(hasNew ? Color.yellow : Color.primary)
                             .frame(width: 44, height: 44)
                     }
                     .accessibilityLabel("Achievements")
-                    .accessibilityValue("\(model.achievements.count) of \(Achievement.allCases.count) unlocked")
+                    .accessibilityValue("\(model.achievements.count) of \(GameCatalog.current.achievements.count) unlocked")
                     Spacer()
                     Text("V I B E B A L L").accessibilityLabel("VIBEBALL").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     Spacer()
@@ -749,7 +748,7 @@ struct ContentView: View {
         scenePhase == .active && !showAchievements && !showSettings && !showPhysics && !showSetup
     }
     private func applySetup(mode: GameModel.Mode, arenaType: GameModel.Arena, level: Int) {
-        guard model.phase == .ready else { return }
+        guard model.phase == .ready, GameCatalog.current.modes.contains(mode) else { return }
         let changingChainMode = mode != model.mode && (model.mode == .shockwave || mode == .shockwave)
         if mode != model.mode { showColorPicker = true }
         let previousConfiguration = model.arenaConfiguration
@@ -946,7 +945,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("MODE").font(.caption).foregroundStyle(.secondary)
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible())], spacing: 6) {
-                        ForEach(GameModel.Mode.allCases, id: \.self) { mode in
+                        ForEach(GameCatalog.current.modes, id: \.self) { mode in
                             let selected = draftMode == mode
                             Button { draftMode = mode } label: {
                                 HStack(spacing: 8) {

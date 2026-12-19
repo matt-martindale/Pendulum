@@ -1,5 +1,41 @@
 import SwiftUI
 
+// Release switches. Set a mode to true to include it in the next build.
+struct GameCatalog {
+    static let current = GameCatalog(
+        infection: false,
+        colorWars: false,
+        shockwave: true
+    )
+
+    let modes: [GameModel.Mode]
+    let achievements: [Achievement]
+
+    init(infection: Bool, colorWars: Bool, shockwave: Bool) {
+        let enabled = GameModel.Mode.allCases.filter { mode in
+            switch mode {
+            case .infection: infection
+            case .colorWars: colorWars
+            case .shockwave: shockwave
+            case .arenaFill, .survival, .notes, .lastBallStanding: true
+            }
+        }
+        modes = enabled
+        achievements = Achievement.allCases.filter { enabled.contains($0.mode) }
+    }
+
+    func restoredMode(_ name: String?) -> GameModel.Mode {
+        let saved: GameModel.Mode
+        switch name {
+        case "Arena Fill": saved = .arenaFill
+        case "Note Hunt": saved = .notes
+        case "Chain Reaction": saved = .shockwave
+        default: saved = GameModel.Mode(rawValue: name ?? "") ?? .arenaFill
+        }
+        return modes.contains(saved) ? saved : .arenaFill
+    }
+}
+
 enum SurvivorColor: Int, CaseIterable, Identifiable {
     case pink, purple, cyan, green, orange, yellow
 
@@ -140,6 +176,17 @@ enum Achievement: String, CaseIterable {
          shockwave,
          unstoppable
 
+    var mode: GameModel.Mode {
+        switch self {
+        case .firstCrush, .instantSquish, .overload: .arenaFill
+        case .survivor, .veteran, .unstoppable: .survival
+        case .againstAllOdds: .lastBallStanding
+        case .perfectHarmony: .notes
+        case .outbreak: .infection
+        case .shockwave: .shockwave
+        }
+    }
+
     static func qualifiesForInstantSquish(_ elapsed: TimeInterval) -> Bool {
         (0...0.05).contains(elapsed)
     }
@@ -175,18 +222,29 @@ final class RunClock: ObservableObject {
 }
 
 final class GameModel: ObservableObject {
-    @Published private(set) var achievements: Set<Achievement> = []
+    // Keep hidden trophies on disk when another trophy is awarded.
+    @Published private var earnedAchievements: Set<Achievement> = []
+    var achievements: Set<Achievement> { earnedAchievements.intersection(GameCatalog.current.achievements) }
+
+    // A count alone can hide a new unlock when a mode leaves the catalog.
+    @Published private var seenAchievements: Set<Achievement> = []
+    var hasNewAchievements: Bool { !achievements.isSubset(of: seenAchievements) }
+
+    func markAchievementsSeen() {
+        seenAchievements.formUnion(achievements)
+        UserDefaults.standard.set(seenAchievements.map { $0.rawValue }, forKey: "seenAchievements")
+    }
 
     func unlock(_ achievement: Achievement) {
         #if !SURVIVAL_BENCHMARK
-        guard !achievements.contains(achievement) else { return }
-        achievements.insert(achievement)
-        UserDefaults.standard.set(achievements.map { $0.rawValue }, forKey: "achievements")
+        guard GameCatalog.current.achievements.contains(achievement), !earnedAchievements.contains(achievement) else { return }
+        earnedAchievements.insert(achievement)
+        UserDefaults.standard.set(earnedAchievements.map { $0.rawValue }, forKey: "achievements")
         #endif
     }
 
     private func checkSurvivalAchievements() {
-        for achievement in Achievement.allCases {
+        for achievement in GameCatalog.current.achievements {
             if let wins = achievement.requiredSurvivalWins, completedSurvivalLevels >= wins {
                 unlock(achievement)
             }
@@ -194,7 +252,12 @@ final class GameModel: ObservableObject {
     }
 
     private func restoreAchievements(from defaults: UserDefaults) {
-        achievements = Set((defaults.stringArray(forKey: "achievements") ?? []).compactMap(Achievement.init(rawValue:)))
+        earnedAchievements = Set((defaults.stringArray(forKey: "achievements") ?? []).compactMap(Achievement.init(rawValue:)))
+        if let seen = defaults.stringArray(forKey: "seenAchievements") {
+            seenAchievements = Set(seen.compactMap(Achievement.init(rawValue:)))
+        } else if defaults.integer(forKey: "seenAchievementCount") >= earnedAchievements.count {
+            seenAchievements = earnedAchievements
+        }
         checkSurvivalAchievements()
         guard !defaults.bool(forKey: "importedRunAchievements.v2") else { return }
         // Sandbox history is stored separately for each arena and configuration.
@@ -398,13 +461,7 @@ final class GameModel: ObservableObject {
             d.set(try? JSONEncoder().encode(shared), forKey: pistonKey)
         }
         configuration = Self.savedConfiguration(for: selectedArena)
-        let savedMode = d.string(forKey: "gameMode") ?? ""
-        switch savedMode {
-        case "Arena Fill": mode = .arenaFill
-        case "Note Hunt": mode = .notes
-        case "Chain Reaction": mode = .shockwave
-        default: mode = Mode(rawValue: savedMode) ?? .arenaFill
-        }
+        mode = GameCatalog.current.restoredMode(d.string(forKey: "gameMode"))
         manualArena = selectedArena
         best = 0
         history = []
