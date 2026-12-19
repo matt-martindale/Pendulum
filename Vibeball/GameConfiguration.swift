@@ -2,8 +2,8 @@ import SwiftUI
 import SpriteKit
 
 struct LaserSettings: Codable, Equatable {
-    var degreesPerSecond = 72.0
-    var burst = 0.4
+    var degreesPerSecond = 160.0
+    var burst = 1.0
     var interval = 2.0
 }
 
